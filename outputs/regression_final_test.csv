@@ -1,0 +1,4 @@
+model,baseline_test_mae,tuned_test_mae,baseline_test_rmse,tuned_test_rmse,baseline_test_r2,tuned_test_r2,tuned_cv_mae,selected
+Ridge,15.991,15.934,22.272,22.241,0.672,0.673,15.873,False
+RandomForest,9.843,9.919,16.527,16.476,0.82,0.821,10.831,False
+XGBoost,10.863,9.263,16.354,15.036,0.823,0.851,9.815,True

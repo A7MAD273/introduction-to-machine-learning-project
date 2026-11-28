@@ -1,4 +1,4 @@
-﻿# Regression Report: ADR (Average Daily Rate) Prediction
+# Regression Report: ADR (Average Daily Rate) Prediction
 
 Course: CSE382, City Hotel (H2.csv). Branch: `regression`.
 
@@ -108,7 +108,22 @@ Training and search times (seconds): Ridge 0.14 baseline fit, 0.14 tuned fit, 10
 
 ## 8. Final test-set evaluation
 
-TODO: fill from `outputs/regression_final_test.csv` (produced by `evaluate.py`). The test set is evaluated once, after the model was selected.
+The test set was used once, after the model was selected by cross-validation. Results on the test set (10,459 paid bookings):
+
+| Model | Baseline MAE | Tuned MAE | Baseline RMSE | Tuned RMSE | Baseline R2 | Tuned R2 | Tuned CV MAE |
+|---|---|---|---|---|---|---|---|
+| Ridge | 15.991 | 15.934 | 22.272 | 22.241 | 0.672 | 0.673 | 15.873 |
+| Random Forest | 9.843 | 9.919 | 16.527 | 16.476 | 0.820 | 0.821 | 10.831 |
+| XGBoost | 10.863 | **9.263** | 16.354 | **15.036** | 0.823 | **0.851** | 9.815 |
+
+Figures for the deployed model: `outputs/figures/regression_pred_vs_actual.png`, `outputs/figures/regression_residuals.png`, `outputs/figures/regression_feature_importance.png`.
+
+**Interpretation.**
+- The tuned XGBoost is the best model on all three test metrics (MAE 9.263, RMSE 15.036, R2 0.851). This confirms the choice made from cross-validation. The test set was not used to select the model or the hyperparameters.
+- Test errors are slightly lower than the cross-validation errors (XGBoost MAE 9.263 against 9.815). This is expected because each cross-validation fold trains on two thirds of the training set, while the final models train on all of it. The test error is not worse than the cross-validation error, so there is no sign of overfitting.
+- Random Forest did not gain from tuning on the test set either (MAE 9.843 to 9.919), which matches the cross-validation result. We report it as it is and did not tune again after seeing the test result.
+- Ridge is the weakest model, consistent with a non-linear relationship between the inputs and ADR.
+- An MAE of about 9.3 is roughly 8% of the average ADR (about 112).
 
 ## 9. Model selection
 
