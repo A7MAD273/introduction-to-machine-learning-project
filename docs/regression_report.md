@@ -125,6 +125,31 @@ Figures for the deployed model: `outputs/figures/regression_pred_vs_actual.png`,
 - Ridge is the weakest model, consistent with a non-linear relationship between the inputs and ADR.
 - An MAE of about 9.3 is roughly 8% of the average ADR (about 112).
 
+## 8b. PCA experiment
+
+PCA is applied to the numeric representation produced by the preprocessor (58 columns after imputation, scaling and one-hot encoding). It is fitted on the training data only and sits inside the Pipeline between the preprocessor and the model, so in each cross-validation fold it is fitted on that fold's training part. The test set is not used here.
+
+**Explained variance.** The first three components explain 15.0%, 8.6% and 7.6% of the variance. 17 components are needed for 90%, 24 for 95% and 36 for 99%. We kept 24 components (95%), a common threshold that removes 34 columns while keeping most of the variance. Values are in `outputs/regression_pca_variance.csv` and the curve is in `outputs/figures/regression_pca_variance.png`.
+
+**Comparison with and without PCA** (3-fold CV on the training set, default model settings, so this is compared with the baseline and not with the tuned models):
+
+| Model | Features | CV MAE | CV RMSE | CV R2 |
+|---|---|---|---|---|
+| Ridge | original (58 columns) | 15.955 | 22.474 | 0.679 |
+| Ridge | PCA 95% (24 components) | 21.398 | 28.893 | 0.470 |
+| Random Forest | original (58 columns) | 10.787 | 17.887 | 0.797 |
+| Random Forest | PCA 95% (24 components) | 13.174 | 20.704 | 0.728 |
+| XGBoost | original (58 columns) | 11.220 | 17.182 | 0.812 |
+| XGBoost | PCA 95% (24 components) | 14.262 | 21.085 | 0.718 |
+
+**Interpretation.**
+- PCA made all three models worse, so it is not used in the deployed model.
+- The variance is spread over many components (24 of 58 are needed for 95%), because most columns are one-hot indicators of independent categories. There is little redundancy to compress.
+- PCA is unsupervised: it keeps variance, not the information that explains ADR. Directions with low variance, such as rare room types or segments, can still be useful for the price.
+- Tree models split on single columns (for example MarketSegment equal to Groups). PCA mixes the columns into components, so these clear splits are lost. Random Forest also became slower (5.6 s to 49.1 s per fit) because every component is continuous.
+- Ridge lost the most (R2 0.679 to 0.470) because a linear model depends on every column.
+- LDA is part of the classification task and is not applied to the ADR regression.
+
 ## 9. Model selection
 
 **Criterion:** lowest tuned cross-validation MAE on the training set. Ties would be broken by RMSE, then R2.
