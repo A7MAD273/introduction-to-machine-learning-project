@@ -60,21 +60,32 @@ CLASSIFICATION_FEATURES = REGRESSION_FEATURES + ["ADR"]
 
 CLUSTERING_FEATURES = [
     "LeadTime",
-    "ArrivalDateYear",
-    "ArrivalDateMonth",
-    "ArrivalDateDayOfMonth",
     "StaysInWeekendNights",
     "StaysInWeekNights",
     "Adults",
-    "Children",
     "Meal",
     "MarketSegment",
     "ReservedRoomType",
     "Agent",
-    "HasCompany",
     "CustomerType",
     "ADR",
 ]
+# Removed: they split the bookings by year, not by booking type
+CLUSTERING_DATE_COLUMNS = [
+    "ArrivalDateYear",
+    "ArrivalDateMonth",
+    "ArrivalDateDayOfMonth",
+]
+
+# Removed: almost always 0, so the jump to 1 alone decided the clusters
+CLUSTERING_ZERO_ONE_COLUMNS = [
+    "Children",
+    "HasCompany",
+]
+
+# Used after clustering only, to describe the groups (not to build them)
+CLUSTERING_DESCRIBE_ONLY = CLUSTERING_DATE_COLUMNS + CLUSTERING_ZERO_ONE_COLUMNS
+
 
 
 def add_features(df):
