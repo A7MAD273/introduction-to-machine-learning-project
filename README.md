@@ -60,13 +60,21 @@ python -m src.data.split              # 80/20 stratified train/test split
 python -m src.features.selection      # check the feature lists for each task
 ```
 
-**Application (Milestone 2, not implemented yet)**
+**Clustering (Milestone 2)**
+
+```
+python main.py cluster            # run everything (on Google Colab High-RAM, about 1 hour)
+python main.py cluster --inspect  # show saved results without training (works on the laptop)
+```
+
+Report and reasons for every decision: `docs/milestone2_report.md`.
+
+**Regression and classification (Milestone 2, not implemented yet)**
 
 ```
 python main.py analyze
 python main.py train --task regression --model all
 python main.py train --task classification --model all
-python main.py cluster --algorithm kmeans
 python main.py predict --task regression
 python main.py predict --task classification
 ```
