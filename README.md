@@ -4,14 +4,14 @@ CSE382 – Introduction to Machine Learning, end-to-end project using the City H
 
 ## Team 
 
-| Name | Student ID | GitHub username |
-|------|------------|-----------------|
-|Ahmed khaled mohamed abdullfatah elraiany     |23p0364            |A7MAD273                 |
-|Tervina Samir Bishay Fahem     |23p0363            |Tervinasamir65                 |
-|Omar kashef ibrahim said labeb     |23P0298            |                 |
-|Mohamed Ashraf salem Handok      |23p0377            |m7md19006-eng                 |
-|Mahmoud Adel Kamal Essa      |23p0421            |Mahmoud-Adel793                 |
-|Juliana Hany Saad El Deen Waheeb      |23p0267            |julianasaad77-cyber                 |
+| Name | Student ID | GitHub username | Task |
+|------|------------|-----------------|------|
+| Ahmed Khaled Mohamed Abdullfatah Elraiany | 23p0364 | A7MAD273 | Classification, Clustering |
+| Tervina Samir Bishay Fahem | 23p0363 | Tervinasamir65 | Clustering |
+| Omar Kashef Ibrahim Said Labeb | 23P0298 | | Classification (with Mohamed Ashraf) |
+| Mohamed Ashraf Salem Handok | 23p0377 | m7md19006-eng | Classification (with Omar Kashef) |
+| Mahmoud Adel Kamal Essa | 23p0421 | Mahmoud-Adel793 | Regression |
+| Juliana Hany Saad El Deen Waheeb | 23p0267 | julianasaad77-cyber | Regression |
 
 ## Repository
 
@@ -84,6 +84,7 @@ python main.py analyze                       # data quality tables + EDA figures
 python main.py train --task regression       # baseline, tuning, final fit, test, PCA (~5 min)
 python main.py train --task classification   # baseline, tuning, PCA/LDA, final model + test (~20 min)
 python main.py train --task clustering       # all 3 algorithms (~1 h, ~25 GB RAM: we used Google Colab High-RAM)
+python -m pytest                             # 10 automatic checks (data, leakage lists, preprocessing, inference)
 ```
 
 Single steps (each one reads the output of the previous one):
@@ -129,7 +130,7 @@ Random seed 42 everywhere, so the same commands give the same results.
 │   └── inference/       load saved pipelines and predict one booking
 ├── artifacts/           saved models and pipelines (created locally, not uploaded)
 ├── outputs/             result tables and figures
-└── tests/
+└── tests/               pytest checks (data, leakage lists, preprocessing, inference)
 ```
 
 ## Submission
