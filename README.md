@@ -84,6 +84,7 @@ python main.py analyze                       # data quality tables + EDA figures
 python main.py train --task regression       # baseline, tuning, final fit, test, PCA (~5 min)
 python main.py train --task classification   # baseline, tuning, PCA/LDA, final model + test (~20 min)
 python main.py train --task clustering       # all 3 algorithms (~1 h, ~25 GB RAM: we used Google Colab High-RAM)
+python -m pytest                             # 10 automatic checks (data, leakage lists, preprocessing, inference)
 ```
 
 Single steps (each one reads the output of the previous one):
@@ -129,7 +130,7 @@ Random seed 42 everywhere, so the same commands give the same results.
 │   └── inference/       load saved pipelines and predict one booking
 ├── artifacts/           saved models and pipelines (created locally, not uploaded)
 ├── outputs/             result tables and figures
-└── tests/
+└── tests/               pytest checks (data, leakage lists, preprocessing, inference)
 ```
 
 ## Submission

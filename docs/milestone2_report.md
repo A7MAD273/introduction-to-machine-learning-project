@@ -1429,6 +1429,7 @@ python -m src.preprocessing.pipeline         # checks the preprocessing (no miss
 python main.py train --task regression       # ~5 min
 python main.py train --task classification   # ~20 min (Random Forest grid is the slowest)
 python main.py train --task clustering       # ~1 h, needs ~25 GB RAM (we used Google Colab High-RAM)
+python -m pytest                             # 10 automatic checks (data, leakage lists, preprocessing, inference)
 
 python main.py gui
 ```
