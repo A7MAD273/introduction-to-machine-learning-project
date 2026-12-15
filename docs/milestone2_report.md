@@ -100,7 +100,47 @@ We ran both sets on our laptop (`compare_features_test.py`, K-Means, k = 2 … 1
 | Biggest cluster | 85.7% | 39.3% |
 | Who decides the clusters | 2 columns | all columns |
 
-> SCREENSHOT: terminal output of `compare_features_test.py`
+Terminal output of `compare_features_test.py` (run on our laptop, 27 Nov 2026):
+
+```
+=== WITH Children/HasCompany: 12 features -> 37 columns -> 10 PCA ===
+k= 2 | Sil=0.126 | DB=2.416 | CH=7,687 | sizes %: [51.5 48.5]
+k= 3 | Sil=0.317 | DB=1.211 | CH=9,897 | sizes %: [85.7  9.1  5.2]
+k= 4 | Sil=0.181 | DB=1.681 | CH=9,980 | sizes %: [50.5 35.7  8.7  5.2]
+k= 5 | Sil=0.180 | DB=1.555 | CH=9,811 | sizes %: [44.8 21.6 20.1  8.4  5.2]
+k= 6 | Sil=0.182 | DB=1.514 | CH=9,510 | sizes %: [35.7 23.3 14.8 13.   8.   5.2]
+k= 7 | Sil=0.185 | DB=1.495 | CH=9,234 | sizes %: [29.9 19.9 13.  12.9 11.4  7.8  5.2]
+k= 8 | Sil=0.182 | DB=1.459 | CH=9,115 | sizes %: [23.7 20.8 13.1 12.  10.8  7.6  6.9  5.1]
+k= 9 | Sil=0.179 | DB=1.454 | CH=8,674 | sizes %: [22.7 14.  13.1 12.5  9.5  9.2  7.3  6.8  5.1]
+k=10 | Sil=0.181 | DB=1.383 | CH=8,323 | sizes %: [18.8 15.6 14.1 12.7  9.   8.8  8.1  7.2  5.1  0.6]
+
+Best k=3 (Silhouette=0.317) — what each cluster looks like:
+         share_pct  lead_time    adr  week_nights  weekend_nights  adults  children  company_pct  cancel_pct
+cluster
+0              9.1       87.4  155.2          2.4             0.9     1.9       1.4          0.1        35.1
+1             85.7       80.3  109.1          2.3             0.9     1.9       0.0          0.0        30.8
+2              5.2       23.6   77.7          1.5             0.5     1.2       0.0        100.0        12.1
+
+=== WITHOUT Children/HasCompany: 10 features -> 35 columns -> 10 PCA ===
+k= 2 | Sil=0.142 | DB=2.292 | CH=9,046 | sizes %: [52.4 47.6]
+k= 3 | Sil=0.143 | DB=1.997 | CH=8,553 | sizes %: [43.8 28.2 28.1]
+k= 4 | Sil=0.153 | DB=1.927 | CH=8,125 | sizes %: [41.4 20.5 20.1 18. ]
+k= 5 | Sil=0.164 | DB=1.747 | CH=7,962 | sizes %: [39.3 19.1 17.3 14.6  9.8]
+k= 6 | Sil=0.152 | DB=1.707 | CH=7,662 | sizes %: [25.2 22.  17.2 16.2 12.   7.5]
+k= 7 | Sil=0.153 | DB=1.698 | CH=7,138 | sizes %: [24.  20.3 16.2 13.2 11.7  7.5  7.2]
+k= 8 | Sil=0.148 | DB=1.697 | CH=6,812 | sizes %: [20.8 16.1 14.4 12.7 11.  10.3  7.4  7.1]
+k= 9 | Sil=0.149 | DB=1.622 | CH=6,544 | sizes %: [19.  15.9 15.  12.3 11.2  9.9  8.7  7.4  0.6]
+k=10 | Sil=0.147 | DB=1.647 | CH=6,210 | sizes %: [16.8 15.6 14.7 12.1 10.2  9.7  8.7  7.4  4.1  0.6]
+
+Best k=5 (Silhouette=0.164) — what each cluster looks like:
+         share_pct  lead_time    adr  week_nights  weekend_nights  adults  children  company_pct  cancel_pct
+cluster
+0             17.3       34.6   92.8          1.6             0.6     1.0       0.1         22.9        19.5
+1             19.1       66.2  168.3          2.2             0.8     2.4       0.4          0.3        35.4
+2              9.8       96.2  108.9          5.1             2.2     2.0       0.1          1.1        39.4
+3             14.6      223.3   99.4          2.4             0.8     1.9       0.1          1.4        41.2
+4             39.3       44.5   97.6          1.9             0.7     2.0       0.1          2.1        26.1
+```
 
 The scores are higher **with** the two columns, but the clusters are not useful:
 two small groups and one big "everything else".
@@ -462,7 +502,9 @@ At first DBSCAN ran on a random sample of 10,000 bookings. We tested the same se
 | 2.0 | 45.6 s | 4 | 0.7% | 86.0% | 0.198 |
 | 2.2 | 56.9 s | 3 | 0.4% | 94.9% | 0.405 |
 
-> SCREENSHOT: terminal output of `dbscan_full_test.py`
+![Terminal output of dbscan_full_test.py](images/dbscan_full_test.png)
+
+*Terminal output of `dbscan_full_test.py` (run on our laptop, 27 Nov 2026).*
 
 - The same eps gave a different result on more points (eps = 1.2: 6 clusters and 16% noise on 10,000,
   but 9 clusters and 5% noise on 53,042). With more points, every circle has more neighbors,
