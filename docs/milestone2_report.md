@@ -4,14 +4,14 @@
 
 CSE382 – Introduction to Machine Learning, Milestone 2 (complete end-to-end project).
 
-| Name | Student ID | GitHub username |
-|---|---|---|
-| Ahmed Khaled Mohamed Abdullfatah Elraiany | 23p0364 | A7MAD273 |
-| Tervina Samir Bishay Fahem | 23p0363 | Tervinasamir65 |
-| Omar Kashef Ibrahim Said Labeb | 23P0298 | |
-| Mohamed Ashraf Salem Handok | 23p0377 | m7md19006-eng |
-| Mahmoud Adel Kamal Essa | 23p0421 | Mahmoud-Adel793 |
-| Juliana Hany Saad El Deen Waheeb | 23p0267 | julianasaad77-cyber |
+| Name | Student ID | GitHub username | Task |
+|---|---|---|---|
+| Ahmed Khaled Mohamed Abdullfatah Elraiany | 23p0364 | A7MAD273 | Classification, Clustering |
+| Tervina Samir Bishay Fahem | 23p0363 | Tervinasamir65 | Clustering |
+| Omar Kashef Ibrahim Said Labeb | 23P0298 | omarkashef2005-prog | Classification (with Mohamed Ashraf) |
+| Mohamed Ashraf Salem Handok | 23p0377 | m7md19006-eng | Classification (with Omar Kashef) |
+| Mahmoud Adel Kamal Essa | 23p0421 | Mahmoud-Adel793 | Regression |
+| Juliana Hany Saad El Deen Waheeb | 23p0267 | julianasaad77-cyber | Regression |
 
 GitHub repository: https://github.com/A7MAD273/introduction-to-machine-learning-project
 
@@ -1442,16 +1442,15 @@ python main.py gui
 
 ## 9. Team contributions
 
-Taken from the GitHub commit history (`git shortlog`, `git log`).
+Taken from the GitHub commit history (`git shortlog`, `git log`). Work done in pairs on one laptop was pushed from one account; the partner is named in the same row.
 
 | Member | Main contributions in the repository |
 |---|---|
-| Ahmed Khaled Elraiany (A7MAD273) | repository setup and README; data loading (`load_data.py`), cleaning (`clean.py`), train/test split (`split.py`), feature selection (`selection.py`), shared preprocessing pipeline; clustering DBSCAN, feature test, plots and pipeline; `main.py` CLI; Streamlit GUI (`app.py`); report integration |
+| Ahmed Khaled Elraiany (A7MAD273) | repository setup and README; data loading (`load_data.py`), cleaning (`clean.py`), train/test split (`split.py`), feature selection (`selection.py`), shared preprocessing pipeline; clustering DBSCAN, feature test, plots and pipeline; classification inference (`predict_classification.py`); `main.py` CLI; Streamlit GUI (`app.py`); report integration |
 | Tervina Samir (Tervinasamir65) | EDA plots for every column (`eda_plots.py`) and figures; clustering preprocessing, metrics, K-Means and Agglomerative; clustering feature list |
-| Mahmoud Adel (Mahmoud-Adel793) | data quality checks (`quality.py`) and `data_quality_notes.md`; the full regression task: dataset, baseline, tuning, final fit, test evaluation, PCA experiment, inference script, regression report |
-| Mohamed Ashraf (m7md19006-eng) | the full classification task: baseline models, GridSearchCV tuning, PCA and LDA comparison, final model and test evaluation |
-| Omar Kashef | *to be completed by the team* |
-| Juliana Hany (julianasaad77-cyber) | *to be completed by the team* |
+| Mahmoud Adel (Mahmoud-Adel793) | data quality checks (`quality.py`) and `data_quality_notes.md`; the regression task (with Juliana Hany): dataset, baseline, tuning, final fit, test evaluation, PCA experiment, inference script, regression report |
+| Mohamed Ashraf (m7md19006-eng) and Omar Kashef (omarkashef2005-prog) | the full classification task, done together (pair work, pushed from Mohamed Ashraf's account): baseline models, GridSearchCV tuning, PCA and LDA comparison, final model and test evaluation |
+| Juliana Hany (julianasaad77-cyber) | the regression task together with Mahmoud Adel |
 
 ---
 
