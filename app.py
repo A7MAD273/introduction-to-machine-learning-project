@@ -287,7 +287,8 @@ def page_data():
     st.caption("Cleaning removed duplicates, bookings with no guests or no nights, and ADR above 1000.")
 
     st.subheader("Data quality")
-    for name in ["missing_values", "column_types", "duplicates", "unusual_values", "cardinality"]:
+    for name in ["missing_values", "column_types", "duplicates", "unusual_values", "cardinality",
+                 "skew_and_outliers", "summary_statistics"]:
         with st.expander(name.replace("_", " ").capitalize()):
             show_table(name, TABLES / f"{name}.csv")
 

@@ -1,7 +1,7 @@
 """Data quality checks for H2.csv (City Hotel).
 
 Run: python -m src.data.quality
-Saves six tables to outputs/tables/.
+Saves seven tables to outputs/tables/.
 """
 from pathlib import Path
 
@@ -72,6 +72,20 @@ def unusual_values(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def skew_and_outliers(df: pd.DataFrame) -> pd.DataFrame:
+    """Skewness and IQR outliers (outside Q1 - 1.5*IQR .. Q3 + 1.5*IQR) of each number column."""
+    rows = []
+    for col in df.select_dtypes(include="number").columns:
+        x = df[col].dropna()
+        q1, q3 = x.quantile([0.25, 0.75])
+        low, high = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+        outliers = ((x < low) | (x > high)).sum()
+        rows.append({"column": col, "skewness": round(x.skew(), 2),
+                     "iqr_low": round(low, 2), "iqr_high": round(high, 2), "outliers": int(outliers),
+                     "outlier_percent": round(outliers / len(x) * 100, 2)})
+    return pd.DataFrame(rows).sort_values("skewness", ascending=False)
+
+
 def cardinality(df: pd.DataFrame) -> pd.DataFrame:
     text_cols = df.select_dtypes(exclude="number").columns
     return pd.DataFrame({
@@ -87,7 +101,8 @@ def quality_report(df: pd.DataFrame) -> None:
     _save(duplicates(df), "duplicates.csv")
     _save(unusual_values(df), "unusual_values.csv")
     _save(cardinality(df), "cardinality.csv")
+    _save(skew_and_outliers(df), "skew_and_outliers.csv")
 
 
 if __name__ == "__main__":
-    quality_report(load_raw_data())
+    quality_report(load_raw_data())

@@ -27,7 +27,7 @@ Requires Python 3.11.
 ```
 py -3.11 -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 **Mac / Linux**
@@ -35,69 +35,79 @@ pip install -r requirements.txt
 ```
 python3.11 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Data
 
-Place `H2.csv` in the `data/` folder.
+`data/H2.csv` (City Hotel, 79,330 bookings × 31 columns) is included.
 
 - Direct download: https://raw.githubusercontent.com/afaq-ahmad/Hotel-booking-demand-Case-Study/master/H2.csv
 - Dataset article: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
+- Column names in the code are the exact source labels of the dataset (no renaming).
+
+## Report
+
+- `docs/milestone2_report.md` (and `docs/milestone2_report.pdf`): data, leakage audit, regression, classification,
+  clustering, model comparison, application, reproduction commands and team contributions.
 
 ## Usage
 
 Run all commands from the project root, with the virtual environment active.
 
-**Data preparation (working now)**
+**1. First time only: create the saved models** (they are not in the repository / ZIP)
 
 ```
-python -m src.data.load_data          # load H2.csv and check its shape
-python -m src.data.quality            # data quality tables -> outputs/tables/
-python -m src.data.eda_plots          # EDA figures -> outputs/figures/
-python -m src.preprocessing.clean     # remove duplicates and invalid bookings
-python -m src.data.split              # 80/20 stratified train/test split
-python -m src.features.selection      # check the feature lists for each task
+python -m src.regression.final_fit          # regression models from the saved best settings (~20 s)
+python -m src.classification.final_model    # classification model from the saved best settings (~30 s)
 ```
 
-**GUI (all tasks in one app)**
+The clustering models are created by `python main.py cluster` (see below).
+
+**2. Use the application**
 
 ```
-python -m pip install streamlit
-python -m streamlit run app.py
-```
-
-Pages: predict one booking in real time (price, cancellation, customer group), dataset & EDA,
-regression, classification and clustering results, and train / load the saved models.
-If a regression or classification model is missing, open "Train / load models" and press Start.
-
-**Clustering (Milestone 2)**
-
-```
-python main.py cluster            # run everything (on Google Colab High-RAM, about 1 hour)
-python main.py cluster --inspect  # show saved results without training (works on the laptop)
-```
-
-Report and reasons for every decision: `docs/milestone2_report.md`.
-
-**Classification (Milestone 2)**
-
-```
-python -m src.classification.models        # baseline + GridSearchCV tuning, 5-fold CV (about 20 min)
-python -m src.classification.pca_lda       # original vs PCA vs LDA features
-python -m src.classification.final_model   # select by CV F1, test once, save the model
-```
-
-**Regression (Milestone 2)**: commands and results in `docs/regression_report.md`.
-
-**Predict one booking (saved models, no training)**
-
-```
-python main.py predict --task regression
-python main.py predict --task classification
+python main.py gui                                       # GUI (Streamlit) for everything
+python main.py predict --task regression                 # ADR of the sample booking
+python main.py predict --task classification             # cancellation of the sample booking
 python main.py predict --task classification --json docs/sample_booking.json
-python main.py gui                          # same as: python -m streamlit run app.py
+python main.py cluster --inspect                         # saved clustering results, no training
 ```
+
+GUI pages: predict one booking in real time (price, cancellation, customer group), dataset & EDA,
+regression, classification and clustering results, and train / load the saved models.
+
+**3. Reproduce every result**
+
+```
+python main.py analyze                       # data quality tables + EDA figures
+python main.py train --task regression       # baseline, tuning, final fit, test, PCA (~5 min)
+python main.py train --task classification   # baseline, tuning, PCA/LDA, final model + test (~20 min)
+python main.py train --task clustering       # all 3 algorithms (~1 h, ~25 GB RAM: we used Google Colab High-RAM)
+```
+
+Single steps (each one reads the output of the previous one):
+
+| Step | Command | Output |
+|---|---|---|
+| Load and check the data | `python -m src.data.load_data` | prints the shape |
+| Data quality | `python -m src.data.quality` | 7 tables in `outputs/tables/` |
+| EDA figures | `python -m src.data.eda_plots` | `outputs/figures/<column>_*.png` |
+| Cleaning | `python -m src.preprocessing.clean` | prints rows before / after |
+| Train/test split | `python -m src.data.split` | prints the split |
+| Feature lists check | `python -m src.features.selection` | no target or leakage column in any list |
+| Preprocessing check | `python -m src.preprocessing.pipeline` | no missing values after preprocessing |
+| Regression baseline | `python -m src.regression.baseline` | `outputs/regression_baseline.csv` |
+| Regression tuning | `python -m src.regression.tune` | `outputs/regression_tuning.csv`, `regression_best_params.json` |
+| Regression final fit | `python -m src.regression.final_fit` | `artifacts/regression_*.joblib`, `regression_selected.json` |
+| Regression test (once) | `python -m src.regression.evaluate` | `outputs/regression_final_test.csv`, 3 figures |
+| Regression PCA | `python -m src.regression.pca_experiment` | `outputs/regression_pca.csv`, 1 figure |
+| Classification baseline + tuning | `python -m src.classification.models` | `outputs/tables/classification_baseline_cv.csv`, `classification_tuned_cv.csv` |
+| Classification PCA / LDA | `python -m src.classification.pca_lda` | `outputs/tables/classification_pca_lda_cv.csv`, 1 figure |
+| Classification final model + test (once) | `python -m src.classification.final_model` | `artifacts/classification_model.joblib`, test table and figure |
+| Clustering | `python main.py cluster` | `outputs/tables/clustering_*.csv`, 7 figures, `artifacts/clustering/` |
+
+Random seed 42 everywhere, so the same commands give the same results.
 
 ## Project structure
 
@@ -105,21 +115,24 @@ python main.py gui                          # same as: python -m streamlit run a
 ├── README.md
 ├── requirements.txt
 ├── config.yaml
-├── main.py
-├── data/            raw dataset
-├── docs/            notes and reports
+├── main.py              CLI (analyze, train, cluster, predict, gui)
+├── app.py               GUI (Streamlit)
+├── data/                H2.csv
+├── docs/                report (md + pdf), notes, sample booking
 ├── src/
-│   ├── data/            loading and validation
-│   ├── preprocessing/   pipelines, encoding, scaling
-│   ├── features/        feature selection and engineering
-│   ├── regression/      ADR models
-│   ├── classification/  IsCanceled models
-│   ├── clustering/      clustering algorithms
-│   ├── tuning/          hyperparameter search
-│   ├── evaluation/      metrics, tables, plots
-│   └── inference/       loading artifacts and predicting
-├── artifacts/       saved models and pipelines (not uploaded)
-├── outputs/         result tables and figures
+│   ├── data/            loading, quality checks, EDA, split
+│   ├── preprocessing/   cleaning and the shared preprocessing pipeline
+│   ├── features/        feature lists (leakage audit) and HasCompany
+│   ├── regression/      ADR: baseline, tuning, final fit, test, PCA
+│   ├── classification/  IsCanceled: baseline + tuning, PCA/LDA, final model
+│   ├── clustering/      K-Means, Agglomerative, DBSCAN, metrics, plots
+│   └── inference/       load saved pipelines and predict one booking
+├── artifacts/           saved models and pipelines (created locally, not uploaded)
+├── outputs/             result tables and figures
 └── tests/
 ```
 
+## Submission
+
+- The ZIP contains everything except `artifacts/` and `venv/` (trained models are regenerated with the commands above).
+- The saved models must exist on the laptop for the live discussion (step 1 of Usage).

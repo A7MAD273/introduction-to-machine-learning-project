@@ -1,6 +1,9 @@
 """Project application (CLI).
 
 Run from the project root:
+    python main.py analyze                                 # data quality tables + EDA figures
+    python main.py train --task regression                 # baseline, tuning, final fit, test, PCA
+    python main.py train --task classification             # baseline, tuning, PCA/LDA, final model
     python main.py cluster                                 # run clustering (train + save results)
     python main.py cluster --inspect                       # show saved clustering results, no training
     python main.py predict --task regression               # price (ADR) of the sample booking
@@ -20,6 +23,23 @@ from src.inference.predict_classification import predict_cancel
 from src.inference.predict_regression import SAMPLE_BOOKING, predict_adr
 
 ROOT = Path(__file__).resolve().parent
+
+# The scripts each command runs, in order (each step reads the output of the previous one).
+STEPS = {
+    "analyze": ["src.data.quality", "src.data.eda_plots"],
+    "regression": ["src.regression.baseline", "src.regression.tune", "src.regression.final_fit",
+                   "src.regression.evaluate", "src.regression.pca_experiment"],
+    "classification": ["src.classification.models", "src.classification.pca_lda",
+                       "src.classification.final_model"],
+}
+
+
+def run_steps(name):
+    """Run the scripts of one command, one after the other."""
+    for module in STEPS[name]:
+        print(f"\n>>> python -m {module}")
+        if subprocess.run([sys.executable, "-m", module], cwd=ROOT).returncode != 0:
+            sys.exit(f"{module} failed.")
 
 
 def predict(task, json_path):
@@ -44,6 +64,11 @@ def main():
     parser = argparse.ArgumentParser(description="CSE382 City Hotel (H2) project")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser("analyze", help="data quality tables and EDA figures")
+
+    train = commands.add_parser("train", help="train, tune and save the models of one task")
+    train.add_argument("--task", choices=["regression", "classification", "clustering"], required=True)
+
     cluster = commands.add_parser("cluster", help="run or show the clustering analysis")
     cluster.add_argument("--inspect", action="store_true", help="show saved results without training")
 
@@ -55,7 +80,14 @@ def main():
 
     args = parser.parse_args()
 
-    if args.command == "cluster":
+    if args.command == "analyze":
+        run_steps("analyze")
+    elif args.command == "train":
+        if args.task == "clustering":
+            run_clustering()
+        else:
+            run_steps(args.task)
+    elif args.command == "cluster":
         if args.inspect:
             show_saved_results()
         else:
