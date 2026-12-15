@@ -4,7 +4,7 @@ CSE382 — City Hotel (H2.csv)
 
 > Draft in Markdown. It will be converted to PDF at the end.
 > Sections for Regression and Classification will be added later.
-> **[RUN ON COLAB]** = number that comes from `python main.py cluster` on Google Colab (High-RAM, 51 GB).
+> All clustering numbers come from one run of `python main.py cluster` on Google Colab (High-RAM, 51 GB, 14 Dec 2026).
 
 ---
 
@@ -378,13 +378,16 @@ linkage:    ward, complete, average
 → 21 runs
 ```
 
-Result on all bookings: [RUN ON COLAB].
+Result on all 53,042 bookings (`outputs/tables/clustering_agglomerative_tuning.csv`):
 
-Earlier test on a 5,000 sample: the best setting that passed the selection rule was **k = 2, ward** — the same as the default.
-`complete` and `average` got higher Silhouettes (up to 0.78) only by putting 98–100% of the points in one cluster, so they were rejected.
-The k = 2 ward clusters were 80% / 20%: the 20% were mostly solo travellers (1 adult, short lead time, lower price).
-Why k = 2 scores well: `Adults` is almost always 2, so the jump to 1 adult is large after scaling and separates
-solo travellers clearly. It is an easy split, not a richer segmentation.
+- The best setting that passed the selection rule is **k = 2, ward** — the same as the default (Silhouette 0.163).
+  So tuning confirmed that the default was already the best valid setting.
+- `complete` and `average` got much higher Silhouettes (up to 0.70) only by putting almost all bookings in one cluster
+  and a few outliers in the others, so the selection rule rejected them. For k = 2 the second cluster was so small that it
+  did not even appear in the 5,000-point Silhouette sample (Silhouette = empty).
+- The k = 2 ward clusters are **81% / 19%**: the 19% are mostly solo travellers (1 adult, short lead time, lower price).
+  Why k = 2 scores well: `Adults` is almost always 2, so the jump to 1 adult is large after scaling and separates
+  solo travellers clearly. It is an easy split, not a richer segmentation.
 
 ### 3.10 Algorithm 3 — DBSCAN
 
@@ -437,7 +440,7 @@ Two groups stay separate only if the gap between them is bigger than eps.
   For every booking, measure the distance to its 30th nearest neighbor, sort these distances, and plot them.
   The line stays low and then rises suddenly. The bend (elbow) is a good eps:
   before the bend = inside a crowd, after the bend = alone (noise).
-  The bend is around 1.2 – 2.0 [check the figure after the local run], so we tried:
+  The bend is around 1.4 – 2.0 (figure below), so we tried:
 
 ```
 eps:         0.8, 1.0, 1.2, 1.4, 1.5, 1.6, 1.8, 2.0, 2.2
@@ -486,12 +489,17 @@ At first DBSCAN ran on a random sample of 10,000 bookings. We tested the same se
 |---|---|---|---|---|---|---|---|
 | K-Means | untuned | k=8 | 8 | 0% | 0.148 | 1.697 | 6,812 |
 | K-Means | **tuned** | **k=5** | 5 | 0% | **0.164** | 1.747 | 7,962 |
-| Agglomerative | untuned | k=2, ward | [RUN ON COLAB] | | | | |
-| Agglomerative | tuned | [RUN ON COLAB] | | | | | |
-| DBSCAN | untuned | eps=0.5, min=5 | [RUN ON COLAB] | | | | |
-| DBSCAN | tuned | [RUN ON COLAB] | | | | | |
+| Agglomerative | untuned | k=2, ward | 2 | 0% | 0.163 | 1.876 | 7,503 |
+| Agglomerative | tuned | k=2, ward (same) | 2 | 0% | 0.163 | 1.876 | 7,503 |
+| DBSCAN | untuned | eps=0.5, min=5 | 946 | 20.5% | 0.050 | 1.224 | 281 |
+| DBSCAN | tuned | **eps=1.4, min=20** | 4 | 1.9% | 0.160 | 1.801 | 4,542 |
 
-- K-Means: tuning improved Silhouette and Calinski–Harabasz. Davies–Bouldin got slightly worse (more clusters at k=8 are tighter).
+- **K-Means:** tuning improved Silhouette and Calinski–Harabasz. Davies–Bouldin got slightly worse (more clusters at k=8 are tighter).
+- **Agglomerative:** tuning confirmed the default (k = 2, ward) is already the best valid setting.
+- **DBSCAN:** the default eps = 0.5 is far too small: the circles barely touch, so it made 946 tiny clusters and left
+  20.5% of the bookings as noise. Tuned (eps = 1.4, min_samples = 20): 4 clusters of 71%, 19%, 8% and 0.3%, and only 1.9% noise.
+  Settings with eps ≥ 1.8 were rejected: the circles are so big that almost everything connects into one cluster
+  (for example eps = 2.0 gave Silhouette 0.75, but with one cluster holding almost all bookings).
 
 **How the final model is chosen** (`pick_final_model` in `src/clustering/metrics.py`):
 
@@ -504,11 +512,20 @@ Why not Silhouette alone: the measures can disagree. In the earlier 5,000-sample
 higher Silhouette than K-Means k = 5 (0.169 vs 0.164), but K-Means was better on Davies–Bouldin. Using the majority of
 three measures that look from different sides (each point, each pair of clusters, all clusters) is more reliable than one number.
 
-**Selected model:** [RUN ON COLAB].
+**Result:**
+
+| Tuned model | Silhouette ↑ | Davies–Bouldin ↓ | Calinski–Harabasz ↑ |
+|---|---|---|---|
+| **K-Means (k=5)** | **0.164** | **1.747** | **7,962** |
+| Agglomerative (k=2) | 0.163 | 1.876 | 7,503 |
+| DBSCAN (eps=1.4) | 0.160 | 1.801 | 4,542 |
+
+**Selected model: K-Means, k = 5.** It is the best in all 3 measures, so no tie-break was needed.
+The three Silhouettes are very close (0.160–0.164), which is another sign that the data has no strong natural clusters;
+K-Means also gives the most useful segmentation (5 balanced groups, Section 3.13).
 
 ### 3.13 The groups (K-Means, k = 5)
 
-> From the K-Means run. If another model is selected on Colab, this section will be rewritten from its profiles.
 
 (`outputs/tables/clustering_cluster_profiles.csv`)
 

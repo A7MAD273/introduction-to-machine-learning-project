@@ -1,0 +1,13 @@
+features,columns,k,n_clusters,noise_pct,silhouette,davies_bouldin,calinski_harabasz,biggest_cluster_pct,year_difference
+15 features (Milestone 1),51,3,3,0.0,0.1139,2.3326,6165.06,53.9,0.66
+15 features (Milestone 1),51,4,4,0.0,0.1159,2.1575,6161.43,43.0,0.77
+15 features (Milestone 1),51,5,5,0.0,0.1073,2.0765,5736.17,36.9,0.79
+12 features (no dates),37,3,3,0.0,0.1888,1.8268,8397.99,70.7,0.26
+12 features (no dates),37,4,4,0.0,0.158,1.8345,8519.74,50.4,0.27
+12 features (no dates),37,5,5,0.0,0.1576,1.7092,8254.76,45.3,0.31
+"10 features (no dates, no Children/HasCompany)",35,3,3,0.0,0.1278,2.1202,7579.21,43.9,0.31
+"10 features (no dates, no Children/HasCompany)",35,4,4,0.0,0.1355,2.0658,7126.54,41.5,0.3
+"10 features (no dates, no Children/HasCompany)",35,5,5,0.0,0.1448,1.888,6898.44,39.4,0.3
+10 features + PCA 90%,10,3,3,0.0,0.1434,1.9975,8552.96,43.8,0.31
+10 features + PCA 90%,10,4,4,0.0,0.1528,1.9274,8125.35,41.4,0.3
+10 features + PCA 90%,10,5,5,0.0,0.164,1.747,7961.92,39.3,0.3

@@ -1,0 +1,6 @@
+cluster,bookings,share_pct,lead_time,price_adr,adults,nights,post_hoc_children,post_hoc_company_pct,post_hoc_cancel_pct,post_hoc_special_requests,post_hoc_peak_month
+0,20902,39.41,44.46,97.68,2.02,2.67,0.06,2.13,26.02,0.71,March
+1,5070,9.56,96.79,109.03,1.95,7.29,0.13,1.14,39.68,0.75,August
+2,7762,14.63,222.92,99.32,1.93,3.18,0.09,1.42,41.14,0.72,July
+3,9170,17.29,34.59,92.8,0.98,2.17,0.07,22.9,19.49,0.47,May
+4,10138,19.11,66.29,168.28,2.35,2.95,0.38,0.28,35.42,0.91,August

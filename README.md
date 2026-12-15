@@ -60,6 +60,17 @@ python -m src.data.split              # 80/20 stratified train/test split
 python -m src.features.selection      # check the feature lists for each task
 ```
 
+**GUI (all tasks in one app)**
+
+```
+python -m pip install streamlit
+python -m streamlit run app.py
+```
+
+Pages: predict one booking in real time (price, cancellation, customer group), dataset & EDA,
+regression, classification and clustering results, and train / load the saved models.
+If a regression or classification model is missing, open "Train / load models" and press Start.
+
 **Clustering (Milestone 2)**
 
 ```
