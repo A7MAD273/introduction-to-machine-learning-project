@@ -3,8 +3,249 @@
 CSE382 — City Hotel (H2.csv)
 
 > Draft in Markdown. It will be converted to PDF at the end.
-> Sections for Regression and Classification will be added later.
+> Section 1 (Regression) is in `docs/regression_report.md` and will be merged here at the end.
 > All clustering numbers come from one run of `python main.py cluster` on Google Colab (High-RAM, 51 GB, 14 Dec 2026).
+
+---
+
+## 2. Classification
+
+### 2.1 Goal and prediction point
+
+Predict `IsCanceled`: will a booking be canceled?
+
+**Prediction point:** the moment the booking is **confirmed**. Only information the hotel has at that moment can be used.
+The hotel can then plan overbooking, ask for a deposit, or contact guests who are likely to cancel.
+
+### 2.2 Data
+
+- 53,042 bookings after cleaning (same as all tasks).
+- Train / test: 80 / 20, stratified on `IsCanceled`, seed 42 (`src/data/split.py`).
+
+```
+train: 42,433 bookings   (30.2% canceled)
+test:  10,609 bookings   (30.2% canceled)
+```
+
+- The test set is used **once**, at the very end, only for the selected model.
+
+### 2.3 Features and leakage audit
+
+**21 features** = the 20 regression features + `ADR` (`CLASSIFICATION_FEATURES` in `src/features/selection.py`):
+
+```
+LeadTime, ArrivalDateMonth, ArrivalDateWeekNumber, ArrivalDateDayOfMonth,
+StaysInWeekendNights, StaysInWeekNights, Adults, Children, Babies, Meal,
+MarketSegment, IsRepeatedGuest, PreviousCancellations, PreviousBookingsNotCanceled,
+ReservedRoomType, DepositType, Agent, HasCompany, DaysInWaitingList, CustomerType, ADR
+```
+
+`ADR` is allowed here: the price is agreed when the booking is made.
+
+**Removed: they are known only after the prediction point (leakage)**
+
+| Column | Why |
+|---|---|
+| `ReservationStatus` | it **is** the answer (Canceled / Check-Out / No-Show) |
+| `ReservationStatusDate` | set when the booking ends (canceled or checked out) |
+| `AssignedRoomType` | decided at arrival; a canceled booking never gets a room |
+| `BookingChanges` | grows after the booking is made |
+| `RequiredCarParkingSpaces` | asked at arrival; guests who cancel never ask |
+| `TotalOfSpecialRequests` | grows after the booking is made |
+| `Country` | may be filled or corrected at check-in |
+
+**Removed: not useful**
+
+| Column | Why |
+|---|---|
+| `ArrivalDateYear` | does not repeat, the model cannot use it for future years |
+| `DistributionChannel` | a copy of `MarketSegment` |
+| `Company` | 95% empty → replaced by `HasCompany` (0/1) |
+
+**Indirect risk we checked: `DepositType`**
+
+```
+No Deposit   52,183 bookings   29.1% canceled
+Non Refund      844 bookings   97.2% canceled
+Refundable       15 bookings   66.7% canceled
+```
+
+"Non Refund" bookings are almost always canceled. This looks suspicious, but the deposit type is chosen
+**when the booking is made**, so it is known at the prediction point and it is kept. It is a pattern in this hotel's
+data, not information from the future.
+
+### 2.4 Preprocessing
+
+Shared pipeline (`src/preprocessing/pipeline.py`), **inside** a scikit-learn `Pipeline` with the model:
+
+- numbers: missing → median, then `StandardScaler`;
+- categories: missing → "None", then one-hot (categories below 1% grouped together);
+- 21 features → **58 columns**.
+
+Because it is inside the Pipeline, in cross-validation the preprocessing is fitted on the training folds only
+(no information from the validation fold leaks into it).
+
+### 2.5 Models and evaluation protocol
+
+Three models (`src/classification/models.py`):
+
+| Model | Type |
+|---|---|
+| Logistic Regression | linear |
+| Random Forest | ensemble (bagging of trees) |
+| XGBoost | ensemble (gradient boosting) |
+
+**Same protocol for all models:**
+- 5-fold **stratified** cross-validation on the train set (the same 5 folds for every model, seed 42);
+- the six required measures: accuracy, precision, recall, F1, ROC-AUC, PR-AUC;
+- training time recorded.
+
+**Why not accuracy:** only 30% of bookings are canceled. A model that always says "not canceled" already gets 70%
+accuracy and finds no cancellation at all. So the main measure is **F1** (balance between precision and recall),
+and ROC-AUC / PR-AUC are reported too.
+
+```
+precision = of the bookings we flag as "canceled", how many really are
+recall    = of the bookings that really are canceled, how many we find
+F1        = 2 × precision × recall / (precision + recall)
+```
+
+### 2.6 Baseline (untuned)
+
+scikit-learn / XGBoost default settings (only the seed fixed). 5-fold CV on train
+(`outputs/tables/classification_baseline_cv.csv`):
+
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Time (s) |
+|---|---|---|---|---|---|---|---|
+| Logistic Regression | 0.733 | 0.664 | 0.234 | 0.346 | 0.743 | 0.571 | 3.5 |
+| Random Forest | 0.742 | 0.597 | 0.444 | 0.509 | 0.770 | 0.607 | 7.7 |
+| XGBoost | 0.746 | 0.633 | 0.382 | 0.477 | 0.780 | 0.627 | 5.5 |
+
+The baselines look good on accuracy but **miss most cancellations** (recall 0.23–0.44).
+
+### 2.7 Tuning
+
+`GridSearchCV`, same 5 folds, best configuration chosen by **F1**.
+`class_weight` / `scale_pos_weight` give more weight to the canceled class (30%):
+
+| Model | Search space | Runs |
+|---|---|---|
+| Logistic Regression | `C`: 0.01, 0.1, 1, 10 · `class_weight`: None, balanced | 8 |
+| Random Forest | `n_estimators`: 300 · `max_depth`: None, 20 · `min_samples_leaf`: 1, 3, 5 · `max_features`: sqrt, 0.5 · `class_weight`: None, balanced | 24 |
+| XGBoost | `n_estimators`: 300, 600 · `max_depth`: 4, 6, 8 · `learning_rate`: 0.05, 0.1 · `subsample`: 0.8, 1.0 · `scale_pos_weight`: 1, 2.3 | 48 |
+
+`scale_pos_weight` = 2.3 = not canceled / canceled (70 / 30).
+
+**Best configurations** (`outputs/tables/classification_tuned_cv.csv`):
+
+| Model | Best settings |
+|---|---|
+| Logistic Regression | C = 0.1, class_weight = balanced |
+| Random Forest | 300 trees, max_depth = 20, max_features = sqrt, min_samples_leaf = 1, class_weight = balanced |
+| XGBoost | 600 trees, max_depth = 6, learning_rate = 0.05, subsample = 1.0, scale_pos_weight = 2.3 |
+
+### 2.8 Baseline vs tuned (5-fold CV on train)
+
+| Model | Stage | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|---|
+| Logistic Regression | baseline | 0.733 | 0.664 | 0.234 | 0.346 | 0.743 | 0.571 |
+| Logistic Regression | tuned | 0.656 | 0.458 | 0.768 | 0.574 | 0.745 | 0.574 |
+| Random Forest | baseline | 0.742 | 0.597 | 0.444 | 0.509 | 0.770 | 0.607 |
+| Random Forest | **tuned** | 0.702 | 0.505 | **0.773** | **0.611** | **0.788** | **0.635** |
+| XGBoost | baseline | 0.746 | 0.633 | 0.382 | 0.477 | 0.780 | 0.627 |
+| XGBoost | tuned | 0.705 | 0.507 | 0.755 | 0.607 | 0.785 | 0.633 |
+
+- Tuning raised **F1 for all three models** (+0.10 to +0.23) and recall from 0.23–0.44 to about 0.77.
+- Accuracy went **down** (−0.04 to −0.08). This is expected: the balanced weights make the models flag more bookings as
+  "canceled", so they find many more real cancellations but also make more false alarms. With 70/30 classes,
+  F1 and recall matter more than accuracy.
+- ROC-AUC barely changes: tuning moved the balance between precision and recall more than it improved ranking.
+
+Tuning time: Logistic Regression 24 s, XGBoost 191 s, Random Forest 784 s.
+
+### 2.9 PCA and LDA
+
+(`src/classification/pca_lda.py`, `outputs/tables/classification_pca_lda_cv.csv`)
+
+**PCA:** fitted on the preprocessed train set. **25 components** keep **95%** of the variance of the 58 columns
+(`classification_pca_variance.png`). The first component holds only 15% and the first three 32% — the information is
+spread over many directions, so many components are needed.
+
+**LDA:** uses the labels to find the direction that separates the two classes best.
+With 2 classes LDA gives at most **1** component (number of classes − 1).
+
+Both are steps **inside** the Pipeline, so in CV they are fitted on the training folds only (important for LDA,
+because it uses the labels). All three tuned models were tested with each representation:
+
+| Model | Features | Columns | Accuracy | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|---|
+| Logistic Regression | original | 58 | 0.656 | 0.768 | **0.574** | **0.745** | **0.574** |
+| Logistic Regression | PCA | 25 | 0.650 | 0.742 | 0.561 | 0.723 | 0.530 |
+| Logistic Regression | LDA | 1 | 0.656 | 0.741 | 0.566 | 0.734 | 0.558 |
+| Random Forest | original | 58 | 0.702 | 0.773 | **0.611** | **0.788** | **0.635** |
+| Random Forest | PCA | 25 | 0.709 | 0.662 | 0.579 | 0.764 | 0.595 |
+| Random Forest | LDA | 1 | 0.665 | 0.637 | 0.534 | 0.705 | 0.525 |
+| XGBoost | original | 58 | 0.705 | 0.755 | **0.607** | **0.785** | **0.633** |
+| XGBoost | PCA | 25 | 0.708 | 0.689 | 0.588 | 0.765 | 0.604 |
+| XGBoost | LDA | 1 | 0.671 | 0.698 | 0.562 | 0.729 | 0.555 |
+
+- The **original features are best for every model** (highest F1, ROC-AUC and PR-AUC).
+- PCA throws away 5% of the variance and mixes the columns, which hurts the tree models most
+  (they split on single, meaningful columns).
+- LDA squeezes everything into 1 number, which is too little information for the tree models.
+- So the deployed model uses the original features.
+
+### 2.10 Model selection
+
+**Rule:** the tuned model with the **highest mean 5-fold CV F1** on the train set (`src/classification/final_model.py`).
+
+```
+Random Forest   0.611   ← selected
+XGBoost         0.607
+Logistic Reg.   0.574
+```
+
+Random Forest is also the best on ROC-AUC (0.788) and PR-AUC (0.635). The test set played no part in this choice.
+
+### 2.11 Final test (used once)
+
+Random Forest, fitted on the whole train set with the tuned settings, evaluated on the 10,609 test bookings
+(`outputs/tables/classification_test_results.csv`, `outputs/figures/classification_test_results.png`):
+
+| Set | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|
+| CV (train) | 0.702 | 0.505 | 0.773 | 0.611 | 0.788 | 0.635 |
+| **Test** | **0.704** | **0.506** | **0.770** | **0.611** | **0.789** | **0.630** |
+
+**Confusion matrix (test):**
+
+|  | Predicted: not canceled | Predicted: canceled |
+|---|---|---|
+| **Actually not canceled** (7,405) | 4,997 | 2,408 (false alarm) |
+| **Actually canceled** (3,204) | 737 (missed) | 2,467 |
+
+- Test and CV results are almost the same → the model does **not overfit**, and the CV estimate was reliable.
+- The model finds **77% of the cancellations** (2,467 of 3,204) and misses 737.
+- About half of the bookings it flags are real cancellations (precision 0.51); the rest are false alarms.
+- For a hotel this trade-off is usually acceptable: a missed cancellation means an empty room (lost money),
+  while a false alarm only means an extra reminder or a deposit request.
+
+### 2.12 Inference
+
+The whole pipeline (preprocessing + Random Forest) is saved to `artifacts/classification_model.joblib`
+and loaded for new bookings, with no retraining:
+
+```
+python main.py predict --task classification --json docs/sample_booking.json
+python main.py gui          # page "Predict a booking"
+```
+
+### 2.13 Limitations
+
+- The decision threshold is the default 0.5. Moving it would trade recall against precision; it was not tuned.
+- Precision is about 0.5: half of the "canceled" warnings are false alarms.
+- "Non Refund" deposits are almost always canceled; the model relies on this pattern, which may be specific to this hotel.
+- Random Forest tuning is the slowest step (about 13 minutes).
 
 ---
 

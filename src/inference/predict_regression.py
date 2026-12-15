@@ -42,7 +42,7 @@ def load_selected_pipeline():
         raise FileNotFoundError(
             f"{SELECTED_JSON} not found. Run: python -m src.regression.final_fit")
     selected = json.loads(SELECTED_JSON.read_text(encoding="utf-8"))
-    path = Path(selected["artifact"])
+    path = Path(selected["artifact"].replace("\\", "/"))  # works on Windows and Linux
     if not path.exists():
         raise FileNotFoundError(
             f"{path} not found. Run: python -m src.regression.final_fit")

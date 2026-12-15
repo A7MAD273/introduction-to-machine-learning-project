@@ -18,5 +18,6 @@
   "Agent": "9",
   "HasCompany": 0,
   "DaysInWaitingList": 0,
-  "CustomerType": "Transient"
+  "CustomerType": "Transient",
+  "ADR": 100.0
 }

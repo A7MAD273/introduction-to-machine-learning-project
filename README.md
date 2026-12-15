@@ -80,14 +80,23 @@ python main.py cluster --inspect  # show saved results without training (works o
 
 Report and reasons for every decision: `docs/milestone2_report.md`.
 
-**Regression and classification (Milestone 2, not implemented yet)**
+**Classification (Milestone 2)**
 
 ```
-python main.py analyze
-python main.py train --task regression --model all
-python main.py train --task classification --model all
+python -m src.classification.models        # baseline + GridSearchCV tuning, 5-fold CV (about 20 min)
+python -m src.classification.pca_lda       # original vs PCA vs LDA features
+python -m src.classification.final_model   # select by CV F1, test once, save the model
+```
+
+**Regression (Milestone 2)**: commands and results in `docs/regression_report.md`.
+
+**Predict one booking (saved models, no training)**
+
+```
 python main.py predict --task regression
 python main.py predict --task classification
+python main.py predict --task classification --json docs/sample_booking.json
+python main.py gui                          # same as: python -m streamlit run app.py
 ```
 
 ## Project structure
