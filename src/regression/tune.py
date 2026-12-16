@@ -16,6 +16,8 @@ from src.data.split import SEED
 from src.preprocessing.pipeline import build_preprocessor
 from src.regression.dataset import get_regression_data
 
+# RandomizedSearchCV tries N_ITER random combinations instead of every combination
+# (GridSearchCV), which is much faster when there are 5-6 hyperparameters.
 N_ITER = 20          # random combinations tried per model
 CV_FOLDS = 3
 OPTIMIZE_METRIC = "mae"   # the metric used to pick the best configuration
@@ -32,27 +34,29 @@ SCORING = {
 SEARCH_SPACES = {
     "Ridge": (
         Ridge(),
+        # alpha = strength of the L2 penalty. Bigger -> smaller weights, simpler model
+        # (less overfitting, but too big underfits). loguniform: 0.01..100 tried evenly on a log scale.
         {"model__alpha": loguniform(1e-2, 1e2)},
     ),
     "RandomForest": (
         RandomForestRegressor(random_state=SEED, n_jobs=-1),
         {
-            "model__n_estimators": randint(100, 400),
-            "model__max_depth": [None, 10, 20, 30],
-            "model__min_samples_split": randint(2, 11),
-            "model__min_samples_leaf": randint(1, 6),
-            "model__max_features": [1.0, 0.5, 0.3],
+            "model__n_estimators": randint(100, 400),    # number of trees: more = more stable, but slower
+            "model__max_depth": [None, 10, 20, 30],      # max tree depth: deeper = more complex, can overfit
+            "model__min_samples_split": randint(2, 11),  # rows needed to split a node: bigger = simpler trees
+            "model__min_samples_leaf": randint(1, 6),    # rows needed in each leaf: bigger = smoother, less overfit
+            "model__max_features": [1.0, 0.5, 0.3],      # share of features tried at each split: smaller = more different trees
         },
     ),
     "XGBoost": (
         XGBRegressor(random_state=SEED, n_jobs=-1),
         {
-            "model__n_estimators": randint(200, 700),
-            "model__max_depth": randint(3, 11),
-            "model__learning_rate": loguniform(0.02, 0.3),
-            "model__subsample": uniform(0.6, 0.4),
-            "model__colsample_bytree": uniform(0.5, 0.5),
-            "model__min_child_weight": randint(1, 11),
+            "model__n_estimators": randint(200, 700),       # number of boosting rounds (trees)
+            "model__max_depth": randint(3, 11),             # depth of each tree: deeper = more complex
+            "model__learning_rate": loguniform(0.02, 0.3),  # how much each new tree corrects: small = slower but safer, needs more trees
+            "model__subsample": uniform(0.6, 0.4),          # share of rows per tree (0.6-1.0): < 1 adds randomness, less overfit
+            "model__colsample_bytree": uniform(0.5, 0.5),   # share of columns per tree (0.5-1.0)
+            "model__min_child_weight": randint(1, 11),      # min data needed in a leaf: bigger = more conservative
         },
     ),
 }
@@ -79,8 +83,10 @@ def main():
             pipe, space, n_iter=N_ITER, scoring=SCORING, refit=OPTIMIZE_METRIC,
             cv=cv, random_state=SEED, n_jobs=1, verbose=1,
         )
+        # refit=OPTIMIZE_METRIC: after the search, the best setting (lowest CV MAE)
+        # is trained again on the whole training set.
         start = time.time()
-        search.fit(X_train, y_train)
+        search.fit(X_train, y_train)  # runs N_ITER x CV_FOLDS fits, all on the train set
         search_time = time.time() - start
 
         i = search.best_index_

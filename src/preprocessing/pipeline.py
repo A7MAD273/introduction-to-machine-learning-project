@@ -34,17 +34,27 @@ def build_preprocessor(X):
     categorical = [c for c in X.columns if c not in numeric]
 
     numeric_steps = Pipeline([
+        # Median instead of mean: the median is not pulled by outliers (e.g. very long LeadTime).
         ("impute", SimpleImputer(strategy="median")),
+        # StandardScaler: (x - mean) / std, so every column has mean 0 and std 1.
+        # Ridge, Logistic Regression, PCA and the clustering distances depend on the
+        # scale; without it LeadTime (0-600) would outweigh Adults (1-4).
+        # The trees (Random Forest, XGBoost) do not need it, but it does not hurt them.
         ("scale", StandardScaler()),
     ])
     categorical_steps = Pipeline([
+        # Missing category (e.g. no Agent) becomes its own value "None".
         ("impute", SimpleImputer(strategy="constant", fill_value="None")),
+        # One-hot: one 0/1 column per category, because models need numbers and
+        # categories have no order (label encoding 1, 2, 3 would invent one).
         ("encode", OneHotEncoder(
-            handle_unknown="infrequent_if_exist",
-            min_frequency=MIN_CATEGORY_FREQUENCY,
-            sparse_output=False,
+            handle_unknown="infrequent_if_exist",   # unseen category at predict time -> "infrequent" column, no crash
+            min_frequency=MIN_CATEGORY_FREQUENCY,   # categories under 1% are merged (fewer columns)
+            sparse_output=False,                    # normal array, PCA and LDA need it
         )),
     ])
+    # ColumnTransformer sends the numeric columns to one pipeline and the text
+    # columns to the other, then joins the results side by side.
     return ColumnTransformer([
         ("num", numeric_steps, numeric),
         ("cat", categorical_steps, categorical),
@@ -78,4 +88,4 @@ if __name__ == "__main__":
               f"(train {X_train.shape[0]}, test {X_test.shape[0]})")
 
     assert X_train.shape[1] <= len(df) // 100  # clustering: >= 100 rows per variable
-    print("No missing values after preprocessing. All checks passed.")
+    print("No missing values after preprocessing. All checks passed.")

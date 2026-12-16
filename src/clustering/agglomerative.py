@@ -8,7 +8,8 @@
 Linkage: ward = merge that increases the spread inside clusters the least,
 complete = two farthest points, average = average of all point pairs.
 It keeps the distance between every two points in memory (about 11 GB for all
-53,042 bookings), so we run it on Google Colab with High-RAM (51 GB).
+53,042 bookings; the whole clustering run peaks at about 25 GB), so we run it on
+Google Colab with High-RAM (51 GB).
 """
 
 import pandas as pd
@@ -28,7 +29,7 @@ SEARCH_SPACE = {
 
 def fit(X, params):
     model = AgglomerativeClustering(n_clusters=params["n_clusters"], linkage=params["linkage"])
-    labels = model.fit_predict(X)
+    labels = model.fit_predict(X)  # merges clusters until n_clusters are left, returns each booking's cluster
     return model, labels
 
 
@@ -52,4 +53,4 @@ def run_agglomerative(X):
     model, labels = fit(X, best_params)
     tuned = {"params": best_params, **score(X, labels)}
 
-    return {"baseline": baseline, "tuned": tuned, "tuning": tuning, "model": model, "labels": labels}
+    return {"baseline": baseline, "tuned": tuned, "tuning": tuning, "model": model, "labels": labels}

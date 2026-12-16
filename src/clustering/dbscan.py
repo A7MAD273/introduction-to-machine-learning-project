@@ -32,7 +32,7 @@ MAX_NOISE_PCT = 25  # reject settings that leave more than 25% of bookings witho
 
 def fit(X, params):
     model = DBSCAN(eps=params["eps"], min_samples=params["min_samples"], n_jobs=-1)
-    labels = model.fit_predict(X)
+    labels = model.fit_predict(X)  # cluster number of each booking, -1 = noise
     return model, labels
 
 
@@ -59,4 +59,4 @@ def run_dbscan(X):
     model, labels = fit(X, best_params)
     tuned = {"params": best_params, **score(X, labels)}
 
-    return {"baseline": baseline, "tuned": tuned, "tuning": tuning, "model": model, "labels": labels}
+    return {"baseline": baseline, "tuned": tuned, "tuning": tuning, "model": model, "labels": labels}

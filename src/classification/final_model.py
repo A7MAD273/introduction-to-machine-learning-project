@@ -30,7 +30,7 @@ from sklearn.metrics import (
 )
 
 from src.classification.models import TABLES_DIR, X_test, X_train, y_test, y_train
-from src.classification.pca_lda import make_pipeline, tuned_models
+from src.classification.pca_lda import build_reduction_pipeline, tuned_models
 from src.features.selection import CLASSIFICATION_FEATURES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +50,10 @@ def choose_model():
 
 
 def test_scores(y_true, y_pred, y_prob):
-    """All required metrics on the test set."""
+    """All required metrics on the test set.
+    precision = of the bookings we called canceled, how many were; recall = of the
+    canceled bookings, how many we found; F1 = balance of the two.
+    ROC-AUC and PR-AUC use the probabilities, not the 0/1 labels."""
     return {
         "accuracy": accuracy_score(y_true, y_pred),
         "precision": precision_score(y_true, y_pred),
@@ -86,12 +89,12 @@ if __name__ == "__main__":
     print("Selected model:", name, f"(highest CV {SELECTION_METRIC})")
 
     # Fit on the whole train set with the tuned settings.
-    pipeline = make_pipeline(tuned_models()[name], "original")
+    pipeline = build_reduction_pipeline(tuned_models()[name], "original")  # "original" = no PCA/LDA
     pipeline.fit(X_train, y_train)
 
     # The only time the test set is used.
     y_pred = pipeline.predict(X_test)
-    y_prob = pipeline.predict_proba(X_test)[:, 1]
+    y_prob = pipeline.predict_proba(X_test)[:, 1]  # column 1 = probability of "canceled" (for ROC and PR curves)
     scores = test_scores(y_test, y_pred, y_prob)
     cv_row = tuned[tuned["model"] == name].iloc[0]
 
