@@ -19,15 +19,23 @@ OUT_PATH = Path("outputs") / "regression_baseline.csv"
 def baseline_models():
     """Default (untuned) configuration of each model."""
     return {
+        # Ridge = linear regression + L2 penalty (alpha) that keeps the weights small
         "Ridge": Ridge(),
+        # Random Forest = many deep trees on random samples, prediction = their average
         "RandomForest": RandomForestRegressor(random_state=SEED, n_jobs=-1),
+        # XGBoost = trees built one after another, each one fixes the errors of the previous ones
+        # n_jobs=-1 = use all CPU cores
         "XGBoost": XGBRegressor(random_state=SEED, n_jobs=-1),
     }
 
 
 def main():
     X_train, _, y_train, _ = get_regression_data()  # the test set is not touched here
+    # 3-fold CV: train on 2/3 of the training set, score on the other 1/3, 3 times.
+    # 3 folds (not 5) because the tree models are slow on ~50,000 rows.
     cv = KFold(n_splits=3, shuffle=True, random_state=SEED)
+    # sklearn always maximizes a score, so errors are given as negative numbers
+    # ("neg_..."); we flip the sign back below.
     scoring = {
         "mae": "neg_mean_absolute_error",
         "rmse": "neg_root_mean_squared_error",
@@ -37,6 +45,8 @@ def main():
     rows = []
     for name, model in baseline_models().items():
         pipe = Pipeline([("prep", build_preprocessor(X_train)), ("model", model)])
+        # Fits the whole pipeline (preprocessing + model) on each training fold and
+        # scores it on the held-out fold, so the scaler never sees the scored rows.
         res = cross_validate(pipe, X_train, y_train, cv=cv, scoring=scoring)
         rows.append({
             "model": name,

@@ -41,15 +41,15 @@ def main():
 
     rows = []
     for name, make_model in MODEL_CLASSES.items():
-        model = make_model().set_params(**best_params[name])
+        model = make_model().set_params(**best_params[name])  # apply the tuned hyperparameters
         pipe = Pipeline([("prep", build_preprocessor(X_train)), ("model", model)])
 
         start = time.time()
-        pipe.fit(X_train, y_train)
+        pipe.fit(X_train, y_train)  # learns the scaler/encoder and the model from the whole train set
         train_time = time.time() - start
 
         path = ARTIFACTS / FILE_NAMES[name]
-        joblib.dump(pipe, path, compress=3)
+        joblib.dump(pipe, path, compress=3)  # save preprocessing + model together for inference
         size_mb = path.stat().st_size / 1e6
         rows.append({"model": name, "train_time_sec": train_time,
                      "file": str(path), "size_mb": size_mb})

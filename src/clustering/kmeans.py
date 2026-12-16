@@ -26,7 +26,7 @@ SEARCH_SPACE = {
 
 def fit(X, params):
     model = KMeans(n_clusters=params["n_clusters"], init=params["init"], n_init=10, random_state=SEED)
-    labels = model.fit_predict(X)
+    labels = model.fit_predict(X)  # finds the centers, then returns the cluster number of each booking
     return model, labels
 
 
@@ -42,6 +42,7 @@ def run_kmeans(X):
             params = {"n_clusters": k, "init": init}
             model, labels = fit(X, params)
             rows.append({**params, **score(X, labels),
+                         # inertia = sum of squared distances to the nearest center (for the elbow plot)
                          "inertia": round(model.inertia_, 1), "valid": is_good_split(labels)})
     tuning = pd.DataFrame(rows)
 

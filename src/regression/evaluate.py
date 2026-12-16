@@ -28,6 +28,8 @@ FILE_NAMES = {
 
 
 def score(y_true, y_pred):
+    """MAE = average error in currency per night (easy to explain).
+    RMSE = punishes big errors more. R2 = share of the ADR variation the model explains (1 is perfect)."""
     return {
         "mae": mean_absolute_error(y_true, y_pred),
         "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
@@ -44,7 +46,7 @@ def main():
     rows = []
     for name, file_name in FILE_NAMES.items():
         tuned_pipe = joblib.load(ARTIFACTS / file_name)
-        tuned = score(y_test, tuned_pipe.predict(X_test))
+        tuned = score(y_test, tuned_pipe.predict(X_test))  # predict only, no training on test
 
         base_pipe = Pipeline([("prep", build_preprocessor(X_train)),
                               ("model", baseline_models()[name])])
@@ -67,7 +69,7 @@ def main():
     # Figures for the deployed model
     pipe = joblib.load(selected["artifact"])
     pred = pipe.predict(X_test)
-    resid = y_test - pred
+    resid = y_test - pred  # residual = actual - predicted
 
     plt.figure(figsize=(5.5, 5))
     plt.scatter(y_test, pred, s=4, alpha=0.3)

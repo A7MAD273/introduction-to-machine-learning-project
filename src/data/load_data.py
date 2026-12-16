@@ -12,9 +12,9 @@ def load_raw_data(path=DATA_PATH):
 
     text_columns = df.select_dtypes(exclude="number").columns
     for col in text_columns:
-        df[col] = df[col].str.strip()  
+        df[col] = df[col].str.strip()  # the CSV has padded text, e.g. "BB       " -> "BB"
 
-    df = df.replace("NULL", np.nan)    
+    df = df.replace("NULL", np.nan)    # missing Agent/Company are written as the text "NULL"
 
     if df.shape != EXPECTED_SHAPE:   
         raise ValueError(f"Expected {EXPECTED_SHAPE}, but got {df.shape}")

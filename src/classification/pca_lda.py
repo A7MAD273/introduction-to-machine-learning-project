@@ -43,12 +43,12 @@ def tuned_models():
     tuned = pd.read_csv(TABLES_DIR / "classification_tuned_cv.csv")
     models = {}
     for _, row in tuned.iterrows():
-        params = ast.literal_eval(row["best_params"])
+        params = ast.literal_eval(row["best_params"])  # the CSV stores the dict as text -> back to a dict
         models[row["model"]] = clone(BASELINE_MODELS[row["model"]]).set_params(**params)
     return models
 
 
-def make_pipeline(model, reduction):
+def build_reduction_pipeline(model, reduction):
     """Preprocessing -> (PCA or LDA or nothing) -> model."""
     steps = [("prep", build_preprocessor(X_train))]
     if reduction == "pca":
@@ -102,7 +102,7 @@ if __name__ == "__main__":
         for reduction in ["original", "pca", "lda"]:
             print("Training", name, "with", reduction, "features ...")
             start = time.time()
-            pipeline = make_pipeline(clone(model), reduction)
+            pipeline = build_reduction_pipeline(clone(model), reduction)  # clone = fresh, unfitted copy
             scores = cross_validate(pipeline, X_train, y_train, cv=CV, scoring=SCORING)
             row = {m: scores[f"test_{m}"].mean() for m in SCORING}
             row["n_features"] = {"original": n_columns, "pca": n_keep, "lda": 1}[reduction]

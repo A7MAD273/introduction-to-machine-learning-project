@@ -30,10 +30,10 @@ SCORING = {
 
 def explained_variance(X_train):
     """Fit the preprocessor and a full PCA on the training set only; save table and plot."""
-    Z = build_preprocessor(X_train).fit_transform(X_train)
+    Z = build_preprocessor(X_train).fit_transform(X_train)  # Z = the scaled, one-hot encoded train set
     pca = PCA(random_state=SEED).fit(Z)
     ratio = pca.explained_variance_ratio_
-    cum = np.cumsum(ratio)
+    cum = np.cumsum(ratio)  # cumulative variance: how much the first n components keep together
 
     table = pd.DataFrame({
         "component": np.arange(1, len(ratio) + 1),
