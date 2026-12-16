@@ -1,11 +1,11 @@
-"""Classification: choose the deployed model, test it once, and save it.
+"""Step 3 of classification: choose the deployed model, test it once, and save it.
 
 Selection rule: the tuned model with the highest mean CV F1
 (outputs/tables/classification_tuned_cv.csv), using the original features
 (they beat PCA and LDA in outputs/tables/classification_pca_lda_cv.csv).
 The test set is used here only, once, after everything was chosen on CV.
 
-Run src.classification.models first.
+Run src.classification.tune first.
 """
 
 import json
@@ -20,17 +20,12 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay,
     PrecisionRecallDisplay,
     RocCurveDisplay,
-    accuracy_score,
-    average_precision_score,
     confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
 )
 
-from src.classification.models import TABLES_DIR, X_test, X_train, y_test, y_train
-from src.classification.pca_lda import build_reduction_pipeline, tuned_models
+from src.classification.data import get_classification_data
+from src.classification.metrics import test_scores
+from src.classification.models import TABLES_DIR, build_pipeline, tuned_models
 from src.features.selection import CLASSIFICATION_FEATURES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,21 +42,6 @@ def choose_model():
     tuned = pd.read_csv(TABLES_DIR / "classification_tuned_cv.csv")
     best = tuned.sort_values(SELECTION_METRIC, ascending=False).iloc[0]
     return best["model"], tuned
-
-
-def test_scores(y_true, y_pred, y_prob):
-    """All required metrics on the test set.
-    precision = of the bookings we called canceled, how many were; recall = of the
-    canceled bookings, how many we found; F1 = balance of the two.
-    ROC-AUC and PR-AUC use the probabilities, not the 0/1 labels."""
-    return {
-        "accuracy": accuracy_score(y_true, y_pred),
-        "precision": precision_score(y_true, y_pred),
-        "recall": recall_score(y_true, y_pred),
-        "f1": f1_score(y_true, y_pred),
-        "roc_auc": roc_auc_score(y_true, y_prob),
-        "pr_auc": average_precision_score(y_true, y_prob),
-    }
 
 
 def save_plots(name, y_true, y_pred, y_prob):
@@ -85,11 +65,12 @@ def save_plots(name, y_true, y_pred, y_prob):
 
 if __name__ == "__main__":
     pd.set_option("display.width", 200)
+    X_train, X_test, y_train, y_test = get_classification_data()
     name, tuned = choose_model()
     print("Selected model:", name, f"(highest CV {SELECTION_METRIC})")
 
     # Fit on the whole train set with the tuned settings.
-    pipeline = build_reduction_pipeline(tuned_models()[name], "original")  # "original" = no PCA/LDA
+    pipeline = build_pipeline(tuned_models()[name], X_train, "original")  # "original" = no PCA/LDA
     pipeline.fit(X_train, y_train)
 
     # The only time the test set is used.

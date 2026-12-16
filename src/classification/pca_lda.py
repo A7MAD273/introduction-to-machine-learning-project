@@ -1,12 +1,11 @@
-"""Classification: compare original features, PCA features and LDA features.
+"""Step 2 of classification: compare original features, PCA features and LDA features.
 
-Uses the tuned settings saved by src.classification.models
+Uses the tuned settings saved by src.classification.tune
 (outputs/tables/classification_tuned_cv.csv), so run that first.
 PCA and LDA are steps inside the Pipeline, so in CV they are fitted
 on the training folds only (LDA uses the labels, so this matters).
 """
 
-import ast
 import time
 from pathlib import Path
 
@@ -17,50 +16,18 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.decomposition import PCA
-from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.model_selection import cross_validate
-from sklearn.pipeline import Pipeline
 
-from src.classification.models import (
-    BASELINE_MODELS,
-    CV,
-    SCORING,
-    TABLES_DIR,
-    X_train,
-    y_train,
-)
+from src.classification.data import get_classification_data
+from src.classification.metrics import CV, SCORING
+from src.classification.models import PCA_VARIANCE, TABLES_DIR, build_pipeline, tuned_models
 from src.data.split import SEED
 from src.preprocessing.pipeline import build_preprocessor
 
 FIGURES_DIR = Path(__file__).resolve().parents[2] / "outputs" / "figures"
 
-# Keep enough principal components to explain 95% of the variance.
-PCA_VARIANCE = 0.95
 
-
-def tuned_models():
-    """The three models with the best settings found by GridSearchCV."""
-    tuned = pd.read_csv(TABLES_DIR / "classification_tuned_cv.csv")
-    models = {}
-    for _, row in tuned.iterrows():
-        params = ast.literal_eval(row["best_params"])  # the CSV stores the dict as text -> back to a dict
-        models[row["model"]] = clone(BASELINE_MODELS[row["model"]]).set_params(**params)
-    return models
-
-
-def build_reduction_pipeline(model, reduction):
-    """Preprocessing -> (PCA or LDA or nothing) -> model."""
-    steps = [("prep", build_preprocessor(X_train))]
-    if reduction == "pca":
-        steps.append(("reduce", PCA(n_components=PCA_VARIANCE, random_state=SEED)))
-    elif reduction == "lda":
-        # 2 classes -> LDA gives at most 1 component.
-        steps.append(("reduce", LinearDiscriminantAnalysis(n_components=1)))
-    steps.append(("model", model))
-    return Pipeline(steps)
-
-
-def pca_explained_variance():
+def pca_explained_variance(X_train):
     """Fit PCA on the preprocessed train set. Return a table and save a plot."""
     X = build_preprocessor(X_train).fit_transform(X_train)
     pca = PCA(random_state=SEED).fit(X)
@@ -91,8 +58,9 @@ def pca_explained_variance():
 if __name__ == "__main__":
     pd.set_option("display.width", 200)
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    X_train, _, y_train, _ = get_classification_data()  # the test set is not touched here
 
-    variance, n_keep, n_columns = pca_explained_variance()
+    variance, n_keep, n_columns = pca_explained_variance(X_train)
     variance.round(4).to_csv(TABLES_DIR / "classification_pca_variance.csv", index=False)
     print(f"PCA: {n_columns} columns -> {n_keep} components explain {PCA_VARIANCE:.0%} of the variance")
     print("Saved -> outputs/figures/classification_pca_variance.png")
@@ -102,7 +70,7 @@ if __name__ == "__main__":
         for reduction in ["original", "pca", "lda"]:
             print("Training", name, "with", reduction, "features ...")
             start = time.time()
-            pipeline = build_reduction_pipeline(clone(model), reduction)  # clone = fresh, unfitted copy
+            pipeline = build_pipeline(clone(model), X_train, reduction)  # clone = fresh, unfitted copy
             scores = cross_validate(pipeline, X_train, y_train, cv=CV, scoring=SCORING)
             row = {m: scores[f"test_{m}"].mean() for m in SCORING}
             row["n_features"] = {"original": n_columns, "pca": n_keep, "lda": 1}[reduction]
