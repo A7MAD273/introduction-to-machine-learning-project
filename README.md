@@ -103,7 +103,7 @@ Single steps (each one reads the output of the previous one):
 | Regression final fit | `python -m src.regression.final_fit` | `artifacts/regression_*.joblib`, `regression_selected.json` |
 | Regression test (once) | `python -m src.regression.evaluate` | `outputs/regression_final_test.csv`, 3 figures |
 | Regression PCA | `python -m src.regression.pca_experiment` | `outputs/regression_pca.csv`, 1 figure |
-| Classification baseline + tuning | `python -m src.classification.models` | `outputs/tables/classification_baseline_cv.csv`, `classification_tuned_cv.csv` |
+| Classification baseline + tuning | `python -m src.classification.tune` | `outputs/tables/classification_baseline_cv.csv`, `classification_tuned_cv.csv` |
 | Classification PCA / LDA | `python -m src.classification.pca_lda` | `outputs/tables/classification_pca_lda_cv.csv`, 1 figure |
 | Classification final model + test (once) | `python -m src.classification.final_model` | `artifacts/classification_model.joblib`, test table and figure |
 | Clustering | `python main.py cluster` | `outputs/tables/clustering_*.csv`, 7 figures, `artifacts/clustering/` |
@@ -125,7 +125,7 @@ Random seed 42 everywhere, so the same commands give the same results.
 │   ├── preprocessing/   cleaning and the shared preprocessing pipeline
 │   ├── features/        feature lists (leakage audit) and HasCompany
 │   ├── regression/      ADR: baseline, tuning, final fit, test, PCA
-│   ├── classification/  IsCanceled: baseline + tuning, PCA/LDA, final model
+│   ├── classification/  IsCanceled: one file per model, metrics, tuning, PCA/LDA, final model
 │   ├── clustering/      K-Means, Agglomerative, DBSCAN, metrics, plots
 │   └── inference/       load saved pipelines and predict one booking
 ├── artifacts/           saved models and pipelines (created locally, not uploaded)

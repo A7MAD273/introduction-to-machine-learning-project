@@ -402,7 +402,7 @@ TRAIN_STEPS = {
     "Regression: full baseline + tuning + final fit (several minutes)":
         ["src.regression.baseline", "src.regression.tune", "src.regression.final_fit"],
     "Classification: full baseline + tuning + final model (about 20 min)":
-        ["src.classification.models", "src.classification.final_model"],
+        ["src.classification.tune", "src.classification.final_model"],
 }
 
 

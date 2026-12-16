@@ -29,7 +29,7 @@ STEPS = {
     "analyze": ["src.data.quality", "src.data.eda_plots"],
     "regression": ["src.regression.baseline", "src.regression.tune", "src.regression.final_fit",
                    "src.regression.evaluate", "src.regression.pca_experiment"],
-    "classification": ["src.classification.models", "src.classification.pca_lda",
+    "classification": ["src.classification.tune", "src.classification.pca_lda",
                        "src.classification.final_model"],
 }
 
