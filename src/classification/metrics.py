@@ -20,7 +20,7 @@ from sklearn.model_selection import StratifiedKFold
 
 from src.data.split import SEED
 
-# Metrics required by the spec, as names sklearn understands. "average_precision" is PR-AUC.
+# All 6 metrics computed during CV; sklearn uses "average_precision" for PR-AUC
 SCORING = {
     "accuracy": "accuracy",
     "precision": "precision",
@@ -30,22 +30,23 @@ SCORING = {
     "pr_auc": "average_precision",
 }
 
-# The best configuration is chosen by F1 (classes are not balanced, so accuracy is misleading).
+# Primary metric for model selection: F1 balances precision & recall on imbalanced data (~30% canceled)
 TUNING_METRIC = "f1"
 
-# Same 5 folds for every model, so the comparison is fair.
-# Stratified = each fold keeps the ~30% canceled share.
+# 5-fold CV balances speed and reliability; Stratified keeps the ~30% canceled ratio in every fold
+# shuffle=True avoids order bias (e.g., date sorting), and SEED ensures all models share the exact same folds
 CV = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
 
 
 def test_scores(y_true, y_pred, y_prob):
-    """All required metrics on the test set.
-    ROC-AUC and PR-AUC use the probabilities (y_prob), not the 0/1 labels."""
+    """Compute all 6 metrics on the final test set."""
     return {
+        # Threshold-dependent metrics (evaluated on final 0/1 class predictions)
         "accuracy": accuracy_score(y_true, y_pred),
         "precision": precision_score(y_true, y_pred),
         "recall": recall_score(y_true, y_pred),
         "f1": f1_score(y_true, y_pred),
+        # Threshold-independent metrics (evaluated on continuous cancellation probabilities)
         "roc_auc": roc_auc_score(y_true, y_prob),
         "pr_auc": average_precision_score(y_true, y_prob),
     }
