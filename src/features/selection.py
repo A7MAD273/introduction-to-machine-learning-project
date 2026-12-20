@@ -56,6 +56,19 @@ REGRESSION_FEATURES = [
 ]
 
 # Same as regression + the price (known at booking)
+# Why these 15 (out of 31)? Describe the booking AT BOOKING TIME:
+#   WHEN?      LeadTime, arrival date
+#   HOW LONG?  weekend nights, week nights
+#   WHO?       Adults, Children, HasCompany, CustomerType
+#   HOW?       MarketSegment, Agent
+#   WHAT?      Meal, ReservedRoomType, ADR (price)
+# Left out of the 31:
+#   - known AFTER booking (status, assigned room, changes, requests, parking)
+#   - IsCanceled -> kept OUT on purpose, used AFTER clustering to describe groups
+#   - duplicates (DistributionChannel = MarketSegment, week number = month)
+#   - mostly empty (Company -> kept only as HasCompany yes/no)
+#   - mostly zero (Babies, previous cancellations)
+# Then the feature test cut 15 -> 12 -> 10 (see below).
 CLASSIFICATION_FEATURES = REGRESSION_FEATURES + ["ADR"]
 
 CLUSTERING_FEATURES = [
