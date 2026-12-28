@@ -26,6 +26,7 @@ import streamlit as st
 
 from src.data.load_data import load_raw_data
 from src.features.selection import CLASSIFICATION_FEATURES, CLUSTERING_FEATURES, REGRESSION_FEATURES
+from src.inference.validate import CATEGORIES, FLAGS, MAX_ADR, NUMBERS, check_booking, possible_weeks
 from src.preprocessing.pipeline import load_prepared_data
 
 ROOT = Path(__file__).resolve().parent
@@ -116,42 +117,44 @@ def show_figure(path, caption=None):
 DEFAULT_BOOKING = json.loads((ROOT / "docs" / "sample_booking.json").read_text(encoding="utf-8"))
 DEFAULT_BOOKING["ADR"] = 100.0
 
-MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-          "August", "September", "October", "November", "December"]
-
-# Number inputs: field -> (label, smallest, largest)
-NUMBERS = {
-    "LeadTime": ("Lead time (days booked in advance)", 0, 700),
-    "ArrivalDateDayOfMonth": ("Arrival day of month", 1, 31),
-    "ArrivalDateWeekNumber": ("Arrival week number", 1, 53),
-    "StaysInWeekendNights": ("Weekend nights", 0, 20),
-    "StaysInWeekNights": ("Week nights", 0, 50),
-    "Adults": ("Adults", 0, 10),
-    "Children": ("Children", 0, 10),
-    "Babies": ("Babies", 0, 10),
-    "PreviousCancellations": ("Previous cancellations", 0, 50),
-    "PreviousBookingsNotCanceled": ("Previous bookings not canceled", 0, 100),
-    "DaysInWaitingList": ("Days in waiting list", 0, 400),
+LABELS = {
+    "ArrivalDateMonth": "Arrival month", "Meal": "Meal", "ReservedRoomType": "Reserved room type",
+    "Agent": "Agent (ID)", "MarketSegment": "Market segment", "DepositType": "Deposit type",
+    "CustomerType": "Customer type",
 }
-# Yes/no inputs: field -> label
-CHECKBOXES = {"IsRepeatedGuest": "Repeated guest", "HasCompany": "Booked through a company"}
 
 
 def set_booking(booking, actual=None):
     """Show a booking in the form: every input reads its value from st.session_state["in_<field>"]."""
     for key, value in booking.items():
         missing = pd.isna(value)
-        if key in CHECKBOXES:
+        if key in FLAGS:
             value = bool(value)
         elif key == "ADR":
             value = float(value)
         elif key in NUMBERS:
-            _, low, high = NUMBERS[key]
-            value = 0 if missing else int(min(max(value, low), high))
+            value = 0 if missing else int(value)
         else:
             value = "None" if missing else str(value)  # Agent is empty when there was no agent
         st.session_state[f"in_{key}"] = value
     st.session_state.actual = actual  # true ADR / IsCanceled, only for test-set bookings
+    st.session_state.loaded = None    # the test-set booking as it was loaded (set in page_predict)
+
+
+def update_week():
+    """The month or the day changed: move the week number to the week of the new date."""
+    weeks = possible_weeks(st.session_state.in_ArrivalDateMonth, st.session_state.in_ArrivalDateDayOfMonth)
+    if weeks and st.session_state.in_ArrivalDateWeekNumber not in weeks:
+        st.session_state.in_ArrivalDateWeekNumber = weeks[-1]
+
+
+def random_test_booking(df):
+    """One random booking of the test set that passes the input checks."""
+    from src.data.split import split_data
+    _, test = split_data(df, stratify_col="IsCanceled")
+    for _, row in test.sample(frac=1).iterrows():
+        if not check_booking(row.to_dict())[1]:
+            return row
 
 
 def booking_form(df):
@@ -160,10 +163,8 @@ def booking_form(df):
         set_booking(DEFAULT_BOOKING)
 
     c1, c2 = st.columns(2)
-    if c1.button("Load a random booking from the test set"):
-        from src.data.split import split_data
-        _, test = split_data(df, stratify_col="IsCanceled")
-        row = test.sample(1).iloc[0]
+    if c1.button("Load a random test booking"):
+        row = random_test_booking(df)
         set_booking({c: row[c] for c in REGRESSION_FEATURES + ["ADR"]},
                     {"ADR": row["ADR"], "IsCanceled": row["IsCanceled"]})
         st.rerun()
@@ -172,26 +173,20 @@ def booking_form(df):
         st.rerun()
 
     agents = ["None"] + df["Agent"].dropna().value_counts().index.tolist()
-    choices = {
-        "ArrivalDateMonth": ("Arrival month", MONTHS),
-        "Meal": ("Meal", ["BB", "HB", "FB", "SC"]),
-        "ReservedRoomType": ("Reserved room type", ["A", "B", "C", "D", "E", "F", "G"]),
-        "Agent": ("Agent (ID)", agents),
-        "MarketSegment": ("Market segment", ["Online TA", "Offline TA/TO", "Direct", "Groups",
-                                             "Corporate", "Complementary", "Aviation", "Undefined"]),
-        "DepositType": ("Deposit type", ["No Deposit", "Non Refund", "Refundable"]),
-        "CustomerType": ("Customer type", ["Transient", "Transient-Party", "Contract", "Group"]),
-    }
+    choices = {**CATEGORIES, "Agent": agents}
 
     def field(key):
         """One input. Its value lives in st.session_state["in_<key>"]."""
+        on_change = update_week if key in ("ArrivalDateMonth", "ArrivalDateDayOfMonth") else None
         if key in NUMBERS:
+            # No min/max on the widget: Streamlit would refuse the value without saying why.
+            # check_booking() explains what is wrong instead.
             label, low, high = NUMBERS[key]
-            return st.number_input(label, low, high, step=1, key=f"in_{key}")
-        if key in CHECKBOXES:
-            return int(st.checkbox(CHECKBOXES[key], key=f"in_{key}"))
-        label, options = choices[key]
-        return st.selectbox(label, options, key=f"in_{key}")
+            return st.number_input(label, step=1, key=f"in_{key}", on_change=on_change,
+                                   help=f"Allowed: {low} to {high}")
+        if key in FLAGS:
+            return int(st.checkbox(FLAGS[key], key=f"in_{key}"))
+        return st.selectbox(LABELS[key], choices[key], key=f"in_{key}", on_change=on_change)
 
     layout = {
         "Dates and stay": [["ArrivalDateMonth", "LeadTime"],
@@ -211,8 +206,9 @@ def booking_form(df):
             with col:
                 for key in keys:
                     new[key] = field(key)
-    new["ADR"] = st.number_input("Price per night (ADR)", 0.0, 600.0, step=5.0, key="in_ADR",
-                                 help="Needed for the cancellation and customer-group predictions.")
+    new["ADR"] = st.number_input("Price per night (ADR)", step=5.0, key="in_ADR",
+                                 help="Needed for the cancellation and customer-group predictions. "
+                                      f"Allowed: above 0 to {MAX_ADR:.0f} (0 only for Complementary)")
     return new
 
 
@@ -224,9 +220,24 @@ def page_predict():
     left, right = st.columns([3, 2], gap="large")
     with left:
         booking = booking_form(df)
-    row = pd.DataFrame([booking])
+    booking, errors, warnings = check_booking(booking)
+
+    # The real values belong to the loaded test booking only: hide them once a field is edited.
+    if st.session_state.get("actual"):
+        if st.session_state.loaded is None:
+            st.session_state.loaded = booking
+        elif booking != st.session_state.loaded:
+            st.session_state.actual = None
 
     with right:
+        if errors:  # impossible booking: explain, and do not predict
+            st.error("**This booking is not possible. Please fix:**\n\n" + "\n".join(f"- {e}" for e in errors))
+            st.info("The predictions appear here as soon as the booking is valid.")
+            return
+        for warning in warnings:
+            st.warning(warning)
+
+        row = pd.DataFrame([booking])
         start = time.perf_counter()
         actual = st.session_state.get("actual")
 
@@ -347,6 +358,8 @@ def page_classification():
     show_table("Tuned (GridSearchCV, best F1)", TABLES / "classification_tuned_cv.csv")
     show_table("Original vs PCA vs LDA features (CV on train)", TABLES / "classification_pca_lda_cv.csv")
     show_table("Selected model: CV vs test", TABLES / "classification_test_results.csv")
+    show_table("All models on the test set (comparison only, after the selection)",
+               TABLES / "classification_test_all_models.csv")
 
     show_figure(FIGURES / "classification_test_results.png", "Confusion matrix, ROC and precision-recall (test)")
     show_figure(FIGURES / "classification_pca_variance.png", "PCA explained variance")

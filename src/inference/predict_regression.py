@@ -8,6 +8,7 @@ import joblib
 import pandas as pd
 
 from src.features.selection import REGRESSION_FEATURES
+from src.inference.validate import InvalidBooking, read_booking, valid_booking
 
 SELECTED_JSON = Path("outputs") / "regression_selected.json"
 
@@ -51,9 +52,9 @@ def load_selected_pipeline():
 
 def predict_adr(booking):
     """Return the predicted ADR (price per night) for one booking (a dict)."""
-    missing = [c for c in REGRESSION_FEATURES if c not in booking]
-    if missing:
-        raise ValueError(f"Missing booking fields: {missing}")
+    booking, warnings = valid_booking(booking, REGRESSION_FEATURES)  # raises InvalidBooking
+    for warning in warnings:
+        print("Warning:", warning)
     selected, pipeline = load_selected_pipeline()
     row = pd.DataFrame([booking])[REGRESSION_FEATURES]
     return float(pipeline.predict(row)[0]), selected
@@ -65,7 +66,7 @@ def main():
     args = parser.parse_args()
 
     if args.json:
-        booking = json.loads(Path(args.json).read_text(encoding="utf-8"))
+        booking = read_booking(args.json)
     else:
         booking = SAMPLE_BOOKING
         print("No --json given: using the built-in sample booking.")
@@ -76,4 +77,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except InvalidBooking as error:
+        raise SystemExit(str(error))

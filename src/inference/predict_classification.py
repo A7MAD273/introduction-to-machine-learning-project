@@ -16,6 +16,7 @@ import pandas as pd  # To convert the booking dict into a DataFrame for the mode
 # Load the list of 21 required features and a built-in sample booking for testing
 from src.features.selection import CLASSIFICATION_FEATURES
 from src.inference.predict_regression import SAMPLE_BOOKING
+from src.inference.validate import InvalidBooking, read_booking, valid_booking
 
 # --- Paths & Constants ---
 # Find the project root directory so paths work regardless of where the script is run
@@ -41,10 +42,10 @@ def load_model():
 
 def predict_cancel(booking):
     """Return (probability of cancellation, label, model info) for one booking (a dict)."""
-    # 1. Validate that all 21 required features are present in the input booking
-    missing = [c for c in CLASSIFICATION_FEATURES if c not in booking]
-    if missing:
-        raise ValueError(f"Missing booking fields: {missing}")
+    # 1. Stop here if a field is missing or the booking is impossible (raises InvalidBooking)
+    booking, warnings = valid_booking(booking, CLASSIFICATION_FEATURES)
+    for warning in warnings:
+        print("Warning:", warning)
     # 2. Load the saved pipeline and model info
     pipeline, info = load_model()
     # 3. Convert the raw booking into a 1-row DataFrame with the exact column order used in training
@@ -65,7 +66,7 @@ def main():
 
     # Read the booking from the JSON file if provided; otherwise use the built-in sample with ADR = 100
     if args.json:
-        booking = json.loads(Path(args.json).read_text(encoding="utf-8"))
+        booking = read_booking(args.json)
     else:
         booking = {**SAMPLE_BOOKING, "ADR": 100.0}
         print("No --json given: using the built-in sample booking (ADR = 100).")
@@ -78,4 +79,7 @@ def main():
 
 # Only run main() when this file is executed directly from the terminal
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except InvalidBooking as error:
+        raise SystemExit(str(error))

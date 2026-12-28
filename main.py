@@ -3,7 +3,7 @@
 Run from the project root:
     python main.py analyze                                 # data quality tables + EDA figures
     python main.py train --task regression                 # baseline, tuning, final fit, test, PCA
-    python main.py train --task classification             # baseline, tuning, PCA/LDA, final model
+    python main.py train --task classification             # baseline, tuning, PCA/LDA, final model, test
     python main.py cluster                                 # run clustering (train + save results)
     python main.py cluster --inspect                       # show saved clustering results, no training
     python main.py predict --task regression               # price (ADR) of the sample booking
@@ -13,7 +13,6 @@ Run from the project root:
 """
 
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +20,7 @@ from pathlib import Path
 from src.clustering.pipeline import run_clustering, show_saved_results
 from src.inference.predict_classification import predict_cancel
 from src.inference.predict_regression import SAMPLE_BOOKING, predict_adr
+from src.inference.validate import InvalidBooking, read_booking
 
 ROOT = Path(__file__).resolve().parent
 
@@ -30,7 +30,7 @@ STEPS = {
     "regression": ["src.regression.baseline", "src.regression.tune", "src.regression.final_fit",
                    "src.regression.evaluate", "src.regression.pca_experiment"],
     "classification": ["src.classification.tune", "src.classification.pca_lda",
-                       "src.classification.final_model"],
+                       "src.classification.final_model", "src.classification.evaluate"],
 }
 
 
@@ -45,7 +45,7 @@ def run_steps(name):
 def predict(task, json_path):
     """Predict for one booking with the saved model (no training)."""
     if json_path:
-        booking = json.loads(Path(json_path).read_text(encoding="utf-8"))
+        booking = read_booking(json_path)
     else:
         booking = {**SAMPLE_BOOKING, "ADR": 100.0}
         print("No --json given: using the sample booking.")
@@ -93,7 +93,10 @@ def main():
         else:
             run_clustering()
     elif args.command == "predict":
-        predict(args.task, args.json)
+        try:
+            predict(args.task, args.json)
+        except InvalidBooking as error:
+            sys.exit(str(error))  # the list of problems, no traceback
     elif args.command == "gui":
         subprocess.run([sys.executable, "-m", "streamlit", "run", str(ROOT / "app.py")])
 

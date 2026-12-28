@@ -49,7 +49,10 @@ python -m pip install -r requirements.txt
 ## Report
 
 - `docs/milestone2_report.md` (and `docs/milestone2_report.pdf`): data, leakage audit, regression, classification,
-  clustering, model comparison, application, reproduction commands and team contributions.
+  clustering, model comparison, application, input validation, reproduction commands, team contributions and a
+  checklist of the project requirements.
+- The text is in the `.md` file. To build the PDF again after a change:
+  `python -m pip install markdown beautifulsoup4 pypdf`, then `python docs/build_report.py` (needs Chrome or Edge).
 
 ## Usage
 
@@ -77,6 +80,10 @@ python main.py cluster --inspect                         # saved clustering resu
 GUI pages: predict one booking in real time (price, cancellation, customer group), dataset & EDA,
 regression, classification and clustering results, and train / load the saved models.
 
+**Input checks:** the GUI and the CLI refuse impossible bookings (children with no adult, no guests, 0 nights,
+30 February, a price of 0, values the models never saw, …) and list every problem instead of predicting
+(`src/inference/validate.py`).
+
 **3. Reproduce every result**
 
 ```
@@ -84,7 +91,7 @@ python main.py analyze                       # data quality tables + EDA figures
 python main.py train --task regression       # baseline, tuning, final fit, test, PCA (~5 min)
 python main.py train --task classification   # baseline, tuning, PCA/LDA, final model + test (~20 min)
 python main.py train --task clustering       # all 3 algorithms (~1 h, ~25 GB RAM: we used Google Colab High-RAM)
-python -m pytest                             # 10 automatic checks (data, leakage lists, preprocessing, inference)
+python -m pytest                             # 43 automatic checks (data, leakage lists, preprocessing, inference, input validation)
 ```
 
 Single steps (each one reads the output of the previous one):
@@ -106,6 +113,7 @@ Single steps (each one reads the output of the previous one):
 | Classification baseline + tuning | `python -m src.classification.tune` | `outputs/tables/classification_baseline_cv.csv`, `classification_tuned_cv.csv` |
 | Classification PCA / LDA | `python -m src.classification.pca_lda` | `outputs/tables/classification_pca_lda_cv.csv`, 1 figure |
 | Classification final model + test (once) | `python -m src.classification.final_model` | `artifacts/classification_model.joblib`, test table and figure |
+| Classification, all models on the test set (after the selection) | `python -m src.classification.evaluate` | `outputs/tables/classification_test_all_models.csv` |
 | Clustering | `python main.py cluster` | `outputs/tables/clustering_*.csv`, 7 figures, `artifacts/clustering/` |
 
 Random seed 42 everywhere, so the same commands give the same results.
@@ -119,18 +127,18 @@ Random seed 42 everywhere, so the same commands give the same results.
 ├── main.py              CLI (analyze, train, cluster, predict, gui)
 ├── app.py               GUI (Streamlit)
 ├── data/                H2.csv
-├── docs/                report (md + pdf), notes, sample booking
+├── docs/                report (md + pdf) and its builder, notes, sample booking
 ├── src/
 │   ├── data/            loading, quality checks, EDA, split
 │   ├── preprocessing/   cleaning and the shared preprocessing pipeline
 │   ├── features/        feature lists (leakage audit) and HasCompany
 │   ├── regression/      ADR: baseline, tuning, final fit, test, PCA
-│   ├── classification/  IsCanceled: one file per model, metrics, tuning, PCA/LDA, final model
+│   ├── classification/  IsCanceled: one file per model, metrics, tuning, PCA/LDA, final model, test
 │   ├── clustering/      K-Means, Agglomerative, DBSCAN, metrics, plots
-│   └── inference/       load saved pipelines and predict one booking
+│   └── inference/       check the input, load saved pipelines, predict one booking
 ├── artifacts/           saved models and pipelines (created locally, not uploaded)
 ├── outputs/             result tables and figures
-└── tests/               pytest checks (data, leakage lists, preprocessing, inference)
+└── tests/               pytest checks (data, leakage lists, preprocessing, inference, input validation)
 ```
 
 ## Submission

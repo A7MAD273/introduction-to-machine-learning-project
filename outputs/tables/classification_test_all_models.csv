@@ -1,0 +1,7 @@
+model,config,accuracy,precision,recall,f1,roc_auc,pr_auc,fit_time_sec,selected
+logistic_regression,baseline,0.7379,0.6819,0.2475,0.3632,0.747,0.5813,2.2924,False
+logistic_regression,tuned,0.6608,0.4629,0.7687,0.5778,0.7486,0.5843,2.3275,False
+random_forest,baseline,0.741,0.5968,0.4388,0.5058,0.7706,0.6096,4.1445,False
+random_forest,tuned,0.7036,0.5061,0.77,0.6107,0.7889,0.6304,6.6307,True
+xgboost,baseline,0.7512,0.651,0.3795,0.4795,0.7856,0.6354,0.6783,False
+xgboost,tuned,0.7065,0.5095,0.7566,0.6089,0.787,0.6326,2.1764,False
