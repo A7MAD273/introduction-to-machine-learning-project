@@ -2,6 +2,8 @@
 
 **GitHub repository:** https://github.com/A7MAD273/introduction-to-machine-learning-project
 
+<img src="images/asu_logo.png" alt="Faculty of Engineering, Ain Shams University" width="220">
+
 CSE382 Introduction to Machine Learning
 
 Final Project Report: City Hotel Booking Demand (H2)

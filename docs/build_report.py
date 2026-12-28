@@ -200,6 +200,9 @@ def build_html(pages):
 
     for img in soup.find_all("img"):
         img["src"] = (DOCS / img["src"]).resolve().as_uri()
+        if img.find_previous("h2") is None:  # the logo on the cover: no figure number
+            img.parent["class"] = "logo"
+            continue
         caption = img["alt"]
         img.parent.replace_with(figure(str(img), caption))
     contents = None

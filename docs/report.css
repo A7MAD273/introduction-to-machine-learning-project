@@ -11,7 +11,9 @@ code { font: 0.9em "DejaVu Sans Mono", Consolas, Menlo, monospace; overflow-wrap
 /* Cover */
 .cover { height: 250mm; padding-top: 14mm; }
 .cover p { text-align: center; font-size: 14pt; margin: 0 0 5mm; }
-.cover > p:first-of-type { font-size: 10.5pt; margin-bottom: 52mm; }
+.cover > p:first-of-type { font-size: 10.5pt; margin-bottom: 12mm; }
+.cover .logo { margin-bottom: 12mm; }
+.cover .logo img { width: 52mm; }
 .cover > p:first-of-type strong { display: block; margin-bottom: 1mm; }
 .cover > p:first-of-type a { color: #0b57c2; text-decoration: underline; }
 .cover .members { margin-top: 14mm; }
