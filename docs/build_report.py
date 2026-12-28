@@ -4,14 +4,15 @@ Run from the project root (needs Google Chrome, Chromium or Edge):
     python -m pip install markdown beautifulsoup4 pypdf
     python docs/build_report.py
 
-The .md file holds all the text. HTML comments in it (invisible on GitHub) say how the next
-block looks in the PDF:
-    <!-- cards:3 -->     list          -> cards, 3 per row      <!-- flow -->    numbered list -> arrows
-    <!-- steps -->       numbered list -> timeline              <!-- kpis -->    table -> big numbers
-    <!-- figs:2 -->      images        -> side by side          <!-- side:x -->  image + text next to it
-    <!-- chart:name -->  a chart drawn here from the CSV files in outputs/
-    <!-- end -->         ends a list, when another list follows
-    <!-- table:name -->  a CSS class for the next table         <!-- toc -->     table of contents
+The .md file holds all the text. The PDF adds the page border, the figure and table numbers, the
+table of contents and the lists of figures and tables. Marks in the .md file:
+    *Table: text*                 under a table: its caption (images use their own text as the caption)
+    <!-- contents -->             place of the table of contents and the two lists
+    <!-- figs:2 -->               the next two images side by side
+    <!-- diagram:caption -->      the next numbered list becomes a row of boxes
+    <!-- chart:name:caption -->   a chart drawn here from the CSV files in outputs/
+    <!-- table:name -->           a CSS class for the next table
+    <!-- end -->                  ends a list, when another list follows
 """
 
 import html
@@ -26,92 +27,70 @@ from pathlib import Path
 import markdown
 import pandas as pd
 from bs4 import BeautifulSoup, Comment
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
 
 DOCS = Path(__file__).resolve().parent
 OUTPUTS = DOCS.parent / "outputs"
 SOURCE = DOCS / "milestone2_report.md"
 PDF = DOCS / "milestone2_report.pdf"
 
-FLOW_ON = ("6", "8", "9", "10", "11")  # short sections: they do not start on a new page
+FLOW_ON = ("9", "11")  # short sections: they do not start on a new page
+BORDER = 31  # points between the edge of the paper and the black page border
 
-BLUE, ORANGE, AQUA, GRAY = "#257de0", "#f47230", "#00b894", "#b9c0cc"
+BLUE, ORANGE, AQUA, GRAY = "#257de0", "#f47230", "#00b894", "#b5b5b5"
 NAMES = {"logistic_regression": "Logistic Regression", "random_forest": "Random Forest", "xgboost": "XGBoost",
          "RandomForest": "Random Forest", "kmeans": "K-Means", "agglomerative": "Agglomerative", "dbscan": "DBSCAN"}
 
 
 # ---------------------------------------------------------------------------- charts (from the CSV files)
 
-def bars(title, note, rows, series, fmt):
+def bars(rows, series, fmt):
     """Horizontal bars. rows: [(name, [value of each series])], series: [(name, color)]."""
     top = max(v for _, values in rows for v in values)
-    legend = "".join(f'<span><i style="background:{c}"></i>{n}</span>' for n, c in series) if len(series) > 1 else ""
+    legend = "".join(f'<span><i style="background:{c}"></i>{n}</span>' for n, c in series)
     body = ""
     for name, values in rows:
         lines = "".join(
             f'<div class="bar"><b style="width:{v / top * 86:.1f}%;background:{c}"></b><em>{fmt.format(v)}</em></div>'
             for v, (_, c) in zip(values, series))
         body += f'<div class="row"><div class="name">{name}</div><div class="plot">{lines}</div></div>'
-    return (f'<figure class="chart"><div class="chart-head"><strong>{title}</strong><small>{note}</small>'
-            f'<div class="legend">{legend}</div></div>{body}</figure>')
-
-
-def chart_cleaning():
-    return bars("Bookings left after each cleaning step", "", [
-        ("Raw file", [79330]), ("No duplicates", [53428]), ("No impossible bookings", [53042])], [("", BLUE)], "{:,.0f}")
+    return f'<div class="chart"><div class="legend">{legend}</div>{body}</div>'
 
 
 def chart_reg_mae():
     t = pd.read_csv(OUTPUTS / "regression_tuning.csv")
-    return bars("CV error (MAE) before and after tuning", "Price units per night. Shorter is better.",
-                [(NAMES.get(r.model, r.model), [r.baseline_cv_mae, r.tuned_cv_mae]) for r in t.itertuples()],
+    return bars([(NAMES.get(r.model, r.model), [r.baseline_cv_mae, r.tuned_cv_mae]) for r in t.itertuples()],
                 [("baseline", GRAY), ("tuned", BLUE)], "{:.2f}")
 
 
 def chart_clf_f1():
     base = pd.read_csv(OUTPUTS / "tables" / "classification_baseline_cv.csv").set_index("model")["f1"]
     tuned = pd.read_csv(OUTPUTS / "tables" / "classification_tuned_cv.csv").set_index("model")["f1"]
-    return bars("CV F1 before and after tuning", "Longer is better.", [(NAMES[m], [base[m], tuned[m]]) for m in base.index],
-                [("baseline", GRAY), ("tuned", BLUE)], "{:.3f}")
+    return bars([(NAMES[m], [base[m], tuned[m]]) for m in base.index], [("baseline", GRAY), ("tuned", BLUE)], "{:.3f}")
 
 
 def chart_clf_repr():
     t = pd.read_csv(OUTPUTS / "tables" / "classification_pca_lda_cv.csv").pivot(
         index="model", columns="features", values="f1")
-    return bars("CV F1 with the original, PCA and LDA features", "Tuned models. Longer is better.",
-                [(NAMES[m], [t.loc[m, c] for c in ("original", "pca", "lda")]) for m in t.index],
+    return bars([(NAMES[m], [t.loc[m, c] for c in ("original", "pca", "lda")]) for m in t.index],
                 [("original (58 columns)", BLUE), ("PCA (25)", ORANGE), ("LDA (1)", AQUA)], "{:.3f}")
 
 
 def chart_clu_sil():
     t = pd.read_csv(OUTPUTS / "tables" / "clustering_baseline_vs_tuned.csv").pivot(
         index="algorithm", columns="stage", values="silhouette")
-    return bars("Silhouette before and after tuning", "Longer is better.",
-                [(NAMES[m], [t.loc[m, "baseline"], t.loc[m, "tuned"]]) for m in ("kmeans", "agglomerative", "dbscan")],
+    return bars([(NAMES[m], [t.loc[m, "baseline"], t.loc[m, "tuned"]]) for m in ("kmeans", "agglomerative", "dbscan")],
                 [("untuned", GRAY), ("tuned", BLUE)], "{:.3f}")
 
 
-def chart_clu_share():
-    t = pd.read_csv(OUTPUTS / "tables" / "clustering_cluster_profiles.csv").set_index("cluster")
-    names = {0: "Typical bookings", 4: "Higher price", 3: "Solo travellers", 2: "Early planners", 1: "Long stays"}
-    colors = [BLUE, ORANGE, AQUA, "#f2a600", "#ee7fac"]
-    inks = ["#fff", "#fff", "#fff", "#0b0b0b", "#fff"]
-    parts = "".join(f'<div style="flex:{t.loc[k, "share_pct"]};background:{c};color:{i}">{t.loc[k, "share_pct"]:.1f}%</div>'
-                    for k, c, i in zip(names, colors, inks))
-    legend = "".join(f'<span><i style="background:{c}"></i>{n}</span>' for n, c in zip(names.values(), colors))
-    return (f'<figure class="chart"><div class="chart-head"><strong>Share of the 53,042 bookings in each group</strong>'
-            f'<div class="legend">{legend}</div></div><div class="stack">{parts}</div></figure>')
-
-
 def chart_timeline():
-    steps = [("Booking made", "Lead time, dates, guests, room, meal, price", "known"),
-             ("Confirmed", "Our prediction point. The waiting list ends here", "point"),
-             ("Before arrival", "Changes, special requests, cancellation", "future"),
-             ("Check-in", "Assigned room, parking, country corrected", "future"),
-             ("Booking ends", "Reservation status and its date", "future")]
-    body = "".join(f'<div class="{c}"><strong>{a}</strong><span>{b}</span></div>' for a, b, c in steps)
-    return (f'<figure class="timeline"><div class="tl">{body}</div><div class="tl-key">'
-            '<span class="known">Allowed as input</span><span class="future">Not known yet: using it is leakage</span></div></figure>')
+    steps = [("Booking made", "Lead time, dates, guests, room, meal, price", "allowed"),
+             ("Confirmed", "Our prediction point. The waiting list ends here", "allowed"),
+             ("Before arrival", "Changes, special requests, cancellation", "leakage"),
+             ("Check-in", "Assigned room, parking, country corrected", "leakage"),
+             ("Booking ends", "Reservation status and its date", "leakage")]
+    return row_of_boxes([(a, f"{b}<em>{c}</em>") for a, b, c in steps], "timeline")
 
 
 CHARTS = {k[6:]: f for k, f in list(globals().items()) if k.startswith("chart_")}
@@ -126,137 +105,132 @@ def next_tag(node):
     return node
 
 
-def split_title(li):
-    """'**Title.** text' -> ('Title', 'text') as HTML."""
-    text = (li.p or li).decode_contents().strip()
-    title, body = re.match(r"<strong>(.*?)</strong>\s*(.*)", text, re.S).groups()
-    return title.rstrip("."), body
+def parse(text):
+    return BeautifulSoup(text, "html.parser")
 
 
-def boxes(tag, css):
-    items = [split_title(li) for li in tag.find_all("li", recursive=False)]
-    inner = "".join(f"<div><strong>{t}</strong><p>{b}</p></div>" for t, b in items)
-    return f'<div class="{css}">{inner}</div>'
+def row_of_boxes(items, css=""):
+    return f'<div class="diagram {css}">' + "".join(f"<div><strong>{t}</strong><p>{b}</p></div>" for t, b in items) + "</div>"
 
 
-def apply_directive(soup, comment, name, value):
-    def fragment(text):
-        return BeautifulSoup(text, "html.parser")
+def figure(content, caption):
+    return parse(f'<figure>{content}<figcaption>{html.escape(caption)}</figcaption></figure>')
 
+
+def apply_directive(soup, comment):
+    name, _, value = comment.strip().partition(":")
     target = next_tag(comment)
     if name == "chart":
-        comment.replace_with(fragment(CHARTS[value]()))
-    elif name in ("cards", "flow", "steps"):
-        target.replace_with(fragment(boxes(target, f"{name} n{value or ''}")))
-        comment.extract()
-    elif name == "kpis":
-        cells = [[td.decode_contents() for td in tr.find_all("td")] for tr in target.tbody.find_all("tr")]
-        target.replace_with(fragment('<div class="kpis">' + "".join(
-            f"<div><strong>{v}</strong><span>{label}</span></div>" for v, label in cells) + "</div>"))
+        chart, _, caption = value.partition(":")
+        comment.replace_with(figure(CHARTS[chart](), caption))
+    elif name == "diagram":  # "1. **Title.** text" -> one box
+        items = [re.match(r"<strong>(.*?)\.?</strong>\s*(.*)", (li.p or li).decode_contents().strip(), re.S).groups()
+                 for li in target.find_all("li", recursive=False)]
+        target.replace_with(figure(row_of_boxes(items), value))
         comment.extract()
     elif name == "table":
-        target["class"] = target.get("class", []) + [value]
+        target["class"] = [value]
         comment.extract()
-    elif name == "end":  # only separates two lists in the .md
-        comment.extract()
-    elif name in ("figs", "side"):
-        box = soup.new_tag("div", attrs={"class": f"{name} {value}"})
+    elif name == "figs":
+        box = soup.new_tag("div", attrs={"class": "figs"})
         comment.insert_before(box)
-        for _ in range(2):  # two images, or one image and the block next to it
+        for _ in range(int(value)):
             box.append(next_tag(comment).extract())
+        comment.extract()
+    elif name == "end":
         comment.extract()
 
 
 def style_tables(soup):
-    number = re.compile(r"^[−\-–+]?[\d.,]+\s*(%|s|days)?$")
+    for text in soup.find_all(string=re.compile("[✔✖🎯]")):  # plain signs instead of the emoji of the .md
+        text.replace_with(re.sub("🎯 ?", "", text.replace("✔", "✓").replace("✖", "✗")))
     for table in soup.find_all("table"):
         rows = [tr.find_all("td") for tr in table.tbody.find_all("tr")]
         if len(rows) <= 12:
             table["class"] = table.get("class", []) + ["short"]  # never split over two pages
-        if "confusion" in table.get("class", []):
-            continue
-        for column, head in enumerate(table.thead.find_all("th")):
-            cells = [r[column] for r in rows]
-            if head.get_text() != "#" and all(number.match(c.get_text().strip()) for c in cells):
-                for cell in [head, *cells]:
-                    cell["class"] = cell.get("class", []) + ["num"]
-        for tr, cells in zip(table.tbody.find_all("tr"), rows):
-            if len(rows) > 1 and "num" in cells[-1].get("class", []) and cells[0].strong:
-                tr["class"] = ["best"]  # the selected model or setting
-        for cell in table.find_all("td"):
-            mark = cell.get_text()[:1]
-            if mark in "✔✖🎯" and mark:
-                css = {"✔": "yes", "✖": "no", "🎯": "target"}[mark]
-                symbol = {"✔": "✓", "✖": "×", "🎯": ""}[mark]
-                rest = html.escape(cell.get_text()[1:].strip())
-                cell.clear()
-                cell.append(BeautifulSoup(f'<span class="{css}">{symbol}{"target" if css == "target" else ""}</span> '
-                                          f'{"" if css == "target" else rest}', "html.parser"))
-        for cell in table.select(".matrix td:nth-of-type(2), table:not(.matrix) td:nth-of-type(1)"):
+        for column in range(1, len(rows[0])):
+            if max(len(r[column].get_text()) for r in rows) > 45:  # long text is easier to read from the left
+                for r in rows:
+                    r[column]["class"] = ["text"]
+        for cell in table.select("td:nth-of-type(-n+2)"):
             for text in list(cell.find_all(string=True)):  # long column names may break inside a word
-                text.replace_with(BeautifulSoup(re.sub(r"(?<=[a-z])(?=[A-Z])", "<wbr>", html.escape(text)), "html.parser"))
+                if not text.find_parent("code"):
+                    text.replace_with(parse(re.sub(r"(?<=[a-z])(?=[A-Z])", "<wbr>", html.escape(text))))
+
+
+def number_captions(soup):
+    """Number every figure and table. Returns the entries of the two lists."""
+    figures, tables = [], []
+    for n, caption in enumerate(soup.find_all("figcaption"), 1):
+        caption.insert(0, f"Figure {n}: ")
+        caption["id"] = f"figure-{n}"
+        figures.append((caption["id"], caption.get_text(), "entry"))
+    captions = [p for p in soup.find_all("p") if p.get_text().startswith("Table: ")]
+    for n, p in enumerate(captions, 1):
+        text = re.sub("^Table: ", f"Table {n}: ", p.em.decode_contents())
+        block = soup.new_tag("div", attrs={"class": "table", "id": f"table-{n}"})
+        table = p.find_previous_sibling()
+        assert table.name == "table", f"no table above the caption: {text}"
+        table.insert_before(block)
+        block.append(table.extract())
+        block.append(parse(f'<p class="caption">{text}</p>'))
+        if "short" in table.get("class", []):
+            block["class"] = "table short"
+        p.extract()
+        tables.append((block["id"], parse(text).get_text(), "entry"))
+    return figures, tables
+
+
+def build_cover(soup):
+    """Everything before the abstract: the repository link, the titles, then one line per member."""
+    cover = soup.new_tag("section", attrs={"class": "cover"})
+    for node in list(soup.h2.previous_siblings)[::-1]:
+        cover.append(node.extract())
+    cover.h1.extract()
+    members = [tr.find_all("td") for tr in cover.table.tbody.find_all("tr")]
+    cover.table.replace_with(parse('<div class="members">' + "".join(
+        f"<p>{name.get_text()} {student_id.get_text().lower()}</p>" for name, student_id, *_ in members) + "</div>"))
+    return cover
 
 
 def build_html(pages):
-    """pages: section title -> page number (empty on the first pass)."""
+    """pages: element id -> page number (empty on the first pass)."""
     source = SOURCE.read_text(encoding="utf-8")
-    soup = BeautifulSoup(markdown.markdown(source, extensions=["tables", "sane_lists", "toc"]), "html.parser")
+    soup = parse(markdown.markdown(source, extensions=["tables", "sane_lists", "toc"]))
 
     for img in soup.find_all("img"):
-        figure = soup.new_tag("figure", attrs={"class": "img"})
-        caption = soup.new_tag("figcaption")
-        caption.string = img["alt"]
         img["src"] = (DOCS / img["src"]).resolve().as_uri()
-        img.parent.replace_with(figure)
-        figure.append(img)
-        figure.append(caption)
-
-    toc = None
+        caption = img["alt"]
+        img.parent.replace_with(figure(str(img), caption))
+    contents = None
     for comment in soup.find_all(string=lambda t: isinstance(t, Comment)):
-        name, _, value = comment.strip().partition(":")
-        if name == "toc":
-            toc = comment
+        if comment.strip() == "contents":
+            contents = comment
         else:
-            apply_directive(soup, comment, name, value)
+            apply_directive(soup, comment)
     style_tables(soup)
-
     for quote in soup.find_all("blockquote"):
-        first = quote.strong.get_text().lower()
-        quote["class"] = "good" if re.match("selected|decision|best", first) else "note"
+        quote.unwrap()
     for p in soup.find_all("p"):
-        if p.get_text().startswith("Code:"):
-            p["class"] = "source"
-        elif p.get_text().startswith(("(", "* ")) and p.parent.name != "div":
-            p["class"] = "foot"
-        elif next_tag(p) is not None and p.strong and p.contents[0] == p.strong and len(p.get_text()) < 110:
-            p["class"] = "label"
-
-    # Links: plain addresses become clickable
-    for text in soup.find_all(string=re.compile(r"https://")):
+        if p.get_text().startswith(("Code:", "(", "src/")):
+            p["class"] = "source"  # paths and commands: not stretched to the full width
+    for text in soup.find_all(string=re.compile(r"https://")):  # plain addresses become clickable
         if text.parent.name not in ("a", "code"):
-            text.replace_with(BeautifulSoup(re.sub(r"(https://\S+)", r'<a href="\1">\1</a>', html.escape(text)), "html.parser"))
+            text.replace_with(parse(re.sub(r"(https://\S+)", r'<a href="\1">\1</a>', html.escape(text))))
+    cover = build_cover(soup)
+    figures, tables = number_captions(soup)
 
-    # Table of contents, with the page numbers of the first pass
-    entries = "".join(
-        f'<a class="{h.name}" href="#{h["id"]}"><span>{h.get_text()}</span><i></i><b>{pages.get(h.get_text(), "")}</b></a>'
-        for h in soup.find_all(["h2", "h3"]))
-    toc_html = BeautifulSoup(f'<section class="toc"><h1>Contents</h1><div>{entries}</div></section>', "html.parser")
-
-    # Cover = everything before the contents
-    cover = soup.new_tag("section", attrs={"class": "cover"})
-    for node in list(soup.contents)[:list(soup.contents).index(toc)]:
-        cover.append(node.extract())
-    toc.replace_with(toc_html)
+    headings = [(h["id"], h.get_text(), h.name) for h in contents.find_all_next(["h2", "h3"])]
+    lists = ""
+    for title, entries in (("Table of Contents", headings), ("List of Figures", figures), ("List of Tables", tables)):
+        lines = "".join(f'<a class="{css}" href="#{key}"><span>{html.escape(text)}</span><i></i><b>{pages.get(key, "")}</b></a>'
+                        for key, text, css in entries)
+        lists += f'<section class="contents"><h1>{title}</h1>{lines}</section>'
+    contents.replace_with(parse(lists))
     soup.insert(0, cover)
-
-    # "1. Title" -> number in a badge
     for h in soup.find_all("h2"):
-        m = re.match(r"(\d+)\. (.*)", h.get_text())
-        if m:
-            h.clear()
-            h.append(BeautifulSoup(f"<span>{m[1]}.</span> {html.escape(m[2])}", "html.parser"))
-            if m[1] in FLOW_ON:
-                h["class"] = "flow-on"
+        if h.get_text().split(".")[0] in FLOW_ON:
+            h["class"] = "flow-on"
     css = (DOCS / "report.css").read_text(encoding="utf-8")
     return f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CSE382 Final Project Report</title><style>{css}</style></head><body>{soup}</body></html>'
 
@@ -287,17 +261,24 @@ def print_pdf(page, folder):
 
 
 def page_numbers(pdf):
-    """Section title -> page number, from the bookmarks Chrome wrote."""
-    reader, pages = PdfReader(pdf), {}
-
-    def walk(items):
-        for item in items:
-            if isinstance(item, list):
-                walk(item)
-            else:
-                pages[re.sub(r"\s+", " ", item.title).strip()] = reader.get_destination_page_number(item) + 1
-    walk(reader.outline)
+    """Element id -> page number, from the links of the contents."""
+    reader = PdfReader(pdf)
+    pages = {name.lstrip("/"): reader.get_destination_page_number(target) + 1
+             for name, target in reader.named_destinations.items()}
     return pages, len(reader.pages)
+
+
+def add_border(source, target):
+    """Draw the black border on every page."""
+    writer = PdfWriter(clone_from=source)
+    for page in writer.pages:
+        width, height = float(page.mediabox.width), float(page.mediabox.height)
+        border = DecodedStreamObject()
+        border.set_data(f"q 0 G 0.75 w {BORDER} {BORDER} {width - 2 * BORDER} {height - 2 * BORDER} re S Q\n".encode())
+        contents = page[NameObject("/Contents")]
+        old = contents if isinstance(contents, list) else [page.raw_get("/Contents")]
+        page[NameObject("/Contents")] = ArrayObject([writer._add_object(border), *old])
+    writer.write(target)
 
 
 if __name__ == "__main__":
@@ -305,6 +286,6 @@ if __name__ == "__main__":
         pages, _ = page_numbers(print_pdf(build_html({}), folder))
         final = print_pdf(build_html(pages), folder)  # same layout, now with the page numbers
         again, count = page_numbers(final)
-        assert pages and pages == again, "the contents changed the layout"
-        shutil.copy(final, PDF)
+        assert pages and pages == again, "the page numbers changed the layout"
+        add_border(final, PDF)
     print(f"Saved -> {PDF.relative_to(DOCS.parent)} ({count} pages)")

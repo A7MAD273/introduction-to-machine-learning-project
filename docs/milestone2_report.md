@@ -2,11 +2,11 @@
 
 **GitHub repository:** https://github.com/A7MAD273/introduction-to-machine-learning-project
 
-**City Hotel Booking Demand (H2): Regression, Classification and Clustering**
+CSE382 Introduction to Machine Learning
 
-CSE382 – Introduction to Machine Learning · Milestone 2, complete end-to-end project
+Final Project Report: City Hotel Booking Demand (H2)
 
-<!-- table:team -->
+Regression, Classification and Clustering
 
 | Name | Student ID | GitHub username | Task |
 |---|---|---|---|
@@ -17,21 +17,35 @@ CSE382 – Introduction to Machine Learning · Milestone 2, complete end-to-end 
 | Mahmoud Adel Kamal Essa | 23p0421 | Mahmoud-Adel793 | Regression |
 | Juliana Hany Saad El Deen Waheeb | 23p0267 | julianasaad77-cyber | Regression |
 
-<!-- toc -->
+## Abstract
 
-## Summary
+This report presents an end-to-end machine learning project on the City Hotel file (H2) of the Hotel Booking Demand datasets.
+The 79,330 raw bookings were checked, cleaned to 53,042 bookings, audited for data leakage, and used in three tasks: regression of
+the average price per night (ADR), classification of cancellations (`IsCanceled`), and clustering of the bookings into customer groups.
+In every task three algorithms were compared before and after tuning under one protocol, with all preprocessing inside the model
+pipeline and the test set opened only after the final model was chosen.
+
+XGBoost was selected for regression (test MAE **9.26**, R² **0.851**), Random Forest for classification (test F1 **0.611**, ROC-AUC
+**0.789**), and K-Means with k = 5 for clustering (Silhouette **0.164**, best in all three internal measures). PCA and LDA did not
+improve the supervised models, so these use the original features. The saved models are used by a command-line tool and a graphical
+application, which check every booking and refuse impossible input before a model sees it.
+
+### Objectives
+
+- Understand and clean the H2 data, and explain every decision about the 31 source columns.
+- Find and remove every column that would leak information from the future.
+- Compare three regression, three classification and three clustering algorithms, untuned and tuned, with a fair protocol.
+- Measure the effect of PCA and LDA on the models.
+- Select one final model per task with a rule that is fixed before the test set is opened.
+- Deliver a CLI and a GUI that load the saved models, validate the input and predict new bookings.
+
+<!-- contents -->
+
+## Project overview
 
 One booking dataset, three tasks, one application. Every number in this report comes from the tables in `outputs/`.
 
-<!-- cards:3 -->
-
-- **Regression: price per night (ADR).** Selected model: **XGBoost (tuned)**, chosen by the lowest CV MAE. On the test set: MAE **9.26**, R² **0.851**.
-- **Classification: will it be canceled?** Selected model: **Random Forest (tuned)**, chosen by the highest CV F1. On the test set: F1 **0.611**, ROC-AUC **0.789**.
-- **Clustering: customer groups.** Selected model: **K-Means, k = 5**, best in all 3 internal measures. Silhouette **0.164**, five groups with a clear meaning.
-
-**How the project works, from the file to the application**
-
-<!-- flow -->
+<!-- diagram:The project from the raw file to the application -->
 
 1. **H2.csv.** 79,330 bookings, 31 columns
 2. **Clean.** 53,042 bookings left
@@ -47,6 +61,8 @@ One booking dataset, three tasks, one application. Every number in this report c
 | Classification | IsCanceled | Logistic Regression, Random Forest, XGBoost | Random Forest (tuned) | highest tuned CV F1 | test F1 0.611, ROC-AUC 0.789 |
 | Clustering | none | K-Means, Agglomerative, DBSCAN | K-Means, k = 5 | best in at least 2 of 3 measures | Silhouette 0.164, 5 groups |
 
+*Table: The three tasks and their selected models*
+
 > **Column names.** The report and the code use the exact source labels of the dataset (specification, Section 4),
 > for example `LeadTime` and `ADR`. No column was renamed. The only new column is `HasCompany` (Section 1.7).
 
@@ -54,14 +70,14 @@ One booking dataset, three tasks, one application. Every number in this report c
 
 ### 1.1 Dataset
 
-<!-- kpis -->
-
-| Value | Label |
+| Value | Meaning |
 |---|---|
 | 79,330 | bookings in H2.csv |
 | 31 | source columns |
 | 53,042 | bookings after cleaning |
 | 30.2% | canceled, after cleaning |
+
+*Table: Size of the dataset*
 
 - **Source:** Hotel Booking Demand datasets, City Hotel file **H2.csv** only (António, Almeida & Nunes, 2019).
   H1 is not used. Arrivals from 1 July 2015 to 31 August 2017.
@@ -72,14 +88,10 @@ One booking dataset, three tasks, one application. Every number in this report c
 
 Code: `python -m src.data.quality` → 7 tables in `outputs/tables/`. Notes: `docs/data_quality_notes.md`.
 
-<!-- cards:2 -->
-
 - **Types.** 16 integer, 2 decimal (`ADR`, and `Children` only because of its 4 missing values) and 13 text columns. `Agent` and `Company` look like numbers but are **IDs**, so they are treated as categories. `ReservationStatusDate` is a date stored as text.
 - **Duplicates.** **25,902 rows (32.65%)** are exact copies of another row. A copy in train and another in test would make the test score look better than it is. 65.8% of the copies were canceled, so they also distort the cancel rate.
 - **Unusual values.** 167 bookings with no guests, 331 with zero nights, 1,208 with ADR = 0, 390 with no adults, 2,704 booked more than a year ahead, 7 longer than 30 nights, and one ADR of 5,400 (the next highest is 510).
 - **Cardinality.** `Agent` has 223 values, `Company` 207, `Country` 166, `ReservationStatusDate` 864. All other text columns have 12 or fewer, so one-hot encoding is fine for them.
-
-**Missing values** (`missing_values.csv`)
 
 | Column | Missing | % | Meaning | Handling |
 |---|---|---|---|---|
@@ -88,7 +100,7 @@ Code: `python -m src.data.quality` → 7 tables in `outputs/tables/`. Notes: `do
 | Country | 24 | 0.03 | unknown | column removed (leakage, Section 2) |
 | Children | 4 | 0.01 | not recorded | filled with the median (0), learned on train only |
 
-**Ranges of the raw data** (`summary_statistics.csv`)
+*Table: Missing values and their handling (`missing_values.csv`)*
 
 | Column | Min | Median | Mean | Max |
 |---|---|---|---|---|
@@ -98,6 +110,8 @@ Code: `python -m src.data.quality` → 7 tables in `outputs/tables/`. Notes: `do
 | StaysInWeekendNights | 0 | 1 | 0.8 | 16 |
 | Adults | 0 | 2 | 1.9 | 4 |
 | DaysInWaitingList | 0 | 0 | 3.2 | 391 |
+
+*Table: Ranges of the raw data (`summary_statistics.csv`)*
 
 ### 1.3 Exploratory analysis: skewed variables and outliers
 
@@ -110,8 +124,6 @@ pie chart for categories; correlation bars) → `outputs/figures/<column>_*.png`
 
 ![LeadTime: right-skewed, many bookings close to arrival](../outputs/figures/LeadTime_numeric.png)
 
-**Skewness and IQR outliers** (`outputs/tables/skew_and_outliers.csv`)
-
 | Column | Skewness | IQR outliers | Comment |
 |---|---|---|---|
 | Babies | 44.8 | 0.5% | almost always 0 |
@@ -123,9 +135,9 @@ pie chart for categories; correlation bars) → `outputs/figures/<column>_*.png`
 | LeadTime | 1.4 | 3.2% | right tail, up to 629 days |
 | Adults | −0.4 | 26.6% | almost always 2, so every 1 or 3 counts as an "outlier" |
 
-**What we did with them**
+*Table: Skewness and IQR outliers (`skew_and_outliers.csv`)*
 
-<!-- cards:2 -->
+**What we did with them**
 
 - **The IQR rule deletes nothing.** For ADR it would remove 2,490 bookings (4.7%), mostly real summer prices, and it would use the test rows to decide. Only the impossible ADR = 5,400 is removed (rule ADR ≤ 1000).
 - **Long stays and early bookings stay.** They are real bookings, and they even form their own clusters (Section 5).
@@ -136,13 +148,13 @@ pie chart for categories; correlation bars) → `outputs/figures/<column>_*.png`
 
 Code: `src/preprocessing/clean.py`. Fixed rules only (nothing is learned from the data), applied **before** the split.
 
-<!-- chart:cleaning -->
-
 | Step | Rows removed | Rows left |
 |---|---|---|
 | Raw file | – | 79,330 |
 | Remove exact duplicates | 25,902 | 53,428 |
 | Remove bookings with no guests or zero nights, and ADR > 1000 | 386 | **53,042** |
+
+*Table: Rows removed by each cleaning step*
 
 - **Kept on purpose:** ADR = 0 (722 rows; 459 are "Complementary" free stays), bookings with children but no adults
   (219 rows, recorded that way by the hotel), and stays longer than 30 nights.
@@ -151,8 +163,6 @@ Code: `src/preprocessing/clean.py`. Fixed rules only (nothing is learned from th
 ### 1.5 Train / test split and validation strategy
 
 Code: `src/data/split.py`.
-
-<!-- cards:3 -->
 
 - **Train: 80%.** 42,433 bookings. Baselines, tuning and model selection use only these rows.
 - **Validation: cross-validation.** Done inside the train set (train/test + CV, which the specification allows). Regression 3-fold, classification 5-fold stratified.
@@ -173,6 +183,8 @@ Code: `src/preprocessing/pipeline.py`, `build_preprocessor()`.
 |---|---|---|
 | Numbers | fill missing with the **median** | `StandardScaler` (mean 0, std 1) |
 | Categories | fill missing with **"None"** | `OneHotEncoder`; categories in < 1% of the training rows are grouped into one "infrequent" column |
+
+*Table: Preprocessing steps by column type*
 
 - **Why scale:** Ridge, Logistic Regression, PCA, LDA and distance-based clustering need it. It does not change the tree models.
 - **Why group rare categories:** it keeps the number of columns small (`Agent`: 215 IDs → 8 kept + 1 group).
@@ -231,12 +243,12 @@ regression, cancel rate for classification. Section 2 explains every ✖.
 | 30 | ReservationStatus | ✖ final outcome | ✖ equals the label | ✖ outcome |
 | 31 | ReservationStatusDate | ✖ set when the booking ends | ✖ set when the booking ends | ✖ outcome |
 
+*Table: Decision for all 31 columns in the three tasks*
+
 ## 2. Leakage audit
 
 Leakage means that the model uses information it would **not have** at the moment it is used, so the scores look better
 than they will be in real use. We checked three kinds:
-
-<!-- cards:3 -->
 
 - **Direct.** A column that is, or contains, the answer.
 - **Timing.** A column that is filled or changed after the prediction point.
@@ -244,13 +256,15 @@ than they will be in real use. We checked three kinds:
 
 ### 2.1 Prediction and analysis points
 
-<!-- chart:timeline -->
+<!-- chart:timeline:What is known at each moment of a booking -->
 
 | Task | Point in the booking lifecycle | Why |
 |---|---|---|
 | Regression (ADR) | the moment the booking is **confirmed** | the hotel wants to estimate the price of a new booking |
 | Classification (IsCanceled) | the moment the booking is **confirmed** | the hotel can then ask for a deposit, plan overbooking or contact the guest |
 | Clustering | **booking time** | segments should describe bookings as they arrive, not their outcome |
+
+*Table: Prediction and analysis points*
 
 > **Rule for every column.** Keep it only if it is surely known at that point, does not reveal the answer, and is not a
 > copy of another column.
@@ -268,6 +282,8 @@ than they will be in real use. We checked three kinds:
 | TotalOfSpecialRequests | keeps growing after the booking is made | 22% vs 39% canceled | ✖ | ✖ | ✖ |
 | Country | may be filled or corrected at check-in | Portugal 38% canceled vs 28% for the others | ✖ | ✖ | ✖ |
 
+*Table: Columns removed because of direct or timing leakage*
+
 > **Why they are dangerous.** They would make the classifier look very good ("parking requested → not canceled"), but
 > only because the guest had already arrived.
 
@@ -284,9 +300,9 @@ than they will be in real use. We checked three kinds:
 | **ADR = 0 filter (regression)** | a fixed rule (`ADR > 0`), nothing learned from the data | applied to train and test separately |
 | **Columns derived from the target** | e.g. total revenue = ADR × nights | none created |
 
-### 2.4 Leakage risks per task
+*Table: Indirect leakage risks and decisions*
 
-<!-- cards:3 -->
+### 2.4 Leakage risks per task
 
 - **Regression (ADR).** Main risk: columns filled after confirmation (assigned room, changes, special requests, parking) or the outcome (`IsCanceled`, `ReservationStatus`), because a canceled booking may get a different price record. All are removed. No column computed from ADR is used.
 - **Classification (IsCanceled).** The strongest risk: `ReservationStatus` equals the label, and assigned room, parking, changes, special requests and `Country` are filled or changed mostly for guests who arrive. All are removed. `DepositType` was checked and kept.
@@ -306,6 +322,8 @@ than they will be in real use. We checked three kinds:
 | DaysInWaitingList | ends at confirmation |
 | ADR (classification and clustering inputs only) | price agreed at booking |
 
+*Table: Why each selected feature is known at the prediction point*
+
 ### 2.6 How the stages are separated
 
 | Stage | Data it learns from | How |
@@ -320,6 +338,8 @@ than they will be in real use. We checked three kinds:
 | Final fit | whole train set | the selected settings |
 | Final evaluation | **test set** | after the choice; never used to change a setting |
 | Inference | saved pipeline | `joblib.load`, no refitting |
+
+*Table: How the stages are separated*
 
 ## 3. Task A – Regression (ADR)
 
@@ -339,12 +359,12 @@ Code: `src/regression/`. Outputs: `outputs/regression_*.csv / .json`, figures `o
 | Train / test (shared split, Section 1.5) | 42,433 / 10,609 |
 | After removing ADR = 0 (this task only) | **41,861 / 10,459** |
 
+*Table: Rows used in the regression task*
+
 The train set had 572 rows with ADR = 0 (no negative values); 356 of them are Complementary, a segment where 93.2% of
 bookings are free. The rule is fixed, so it is applied to train and test without leakage.
 
 ### 3.2 Models and protocol
-
-<!-- cards:3 -->
 
 - **Ridge.** Linear regression with L2 regularization. A simple, fast reference.
 - **Random Forest.** Ensemble, bagging of trees. Non-linear, handles interactions.
@@ -359,17 +379,17 @@ bookings are free. The rule is fixed, so it is applied to train and test without
 - **Baseline:** library defaults, only `random_state = 42` fixed (`baseline.py`).
 - **Tuning:** `RandomizedSearchCV`, 20 random settings per model, **optimized for MAE** (`tune.py`).
 
-**Search spaces and best configurations** (`outputs/regression_best_params.json`)
-
 | Model | Search space | Best configuration |
 |---|---|---|
 | Ridge | alpha: log-uniform 0.01 – 100 | alpha = 0.012 |
 | Random Forest | n_estimators 100–399, max_depth {None, 10, 20, 30}, min_samples_split 2–10, min_samples_leaf 1–5, max_features {1.0, 0.5, 0.3} | 154 trees, max_depth 30, min_samples_split 4, min_samples_leaf 1, max_features 1.0 |
 | XGBoost | n_estimators 200–699, max_depth 3–10, learning_rate log-uniform 0.02–0.3, subsample 0.6–1.0, colsample_bytree 0.5–1.0, min_child_weight 1–10 | 648 trees, max_depth 8, learning_rate 0.099, subsample 0.75, colsample_bytree 0.83, min_child_weight 3 |
 
+*Table: Regression: search spaces and best configurations (`regression_best_params.json`)*
+
 ### 3.3 Baseline vs tuned (3-fold CV on the train set)
 
-<!-- chart:reg_mae -->
+<!-- chart:reg_mae:CV MAE of the regression models before and after tuning (shorter is better) -->
 
 | Model | Stage | CV MAE ↓ | CV RMSE ↓ | CV R² ↑ | Fit time (s) |
 |---|---|---|---|---|---|
@@ -379,6 +399,8 @@ bookings are free. The rule is fixed, so it is applied to train and test without
 | Random Forest | tuned | 10.831 | 17.797 | 0.799 | 1.53 |
 | XGBoost | baseline | 11.220 | 17.182 | 0.812 | 0.54 |
 | **XGBoost** | **tuned** | **9.815** | **16.171** | **0.834** | 1.61 |
+
+*Table: Regression: baseline and tuned models, 3-fold CV*
 
 (`outputs/regression_baseline.csv`, `outputs/regression_tuning.csv`. Search time: Ridge 10.6 s, Random Forest 93.5 s, XGBoost 64.4 s.)
 
@@ -393,16 +415,12 @@ bookings are free. The rule is fixed, so it is applied to train and test without
 
 Code: `src/regression/pca_experiment.py`. PCA is fitted on the preprocessed train data, inside the `Pipeline`.
 
-<!-- side:regression_pca -->
-
 ![Regression: cumulative explained variance of PCA](../outputs/figures/regression_pca_variance.png)
 
 - **Explained variance:** PC1 15.0%, PC2 8.6%, PC3 7.6%.
 - **17 components** reach 90%, **24** reach 95%, 36 reach 99%.
 - **Kept: 24 components (95%)**, a common threshold. It removes 34 of the 58 columns and keeps most of the variance.
 - LDA needs classes, so it is not applied to regression.
-
-**With vs without PCA** (3-fold CV, default model settings)
 
 | Model | Features | CV MAE | CV RMSE | CV R² | Fit time (s) |
 |---|---|---|---|---|---|
@@ -412,6 +430,8 @@ Code: `src/regression/pca_experiment.py`. PCA is fitted on the preprocessed trai
 | Random Forest | PCA 95% (24 components) | 13.174 | 20.704 | 0.728 | 49.1 |
 | XGBoost | original (58 columns) | **11.220** | **17.182** | **0.812** | 0.6 |
 | XGBoost | PCA 95% (24 components) | 14.262 | 21.085 | 0.718 | 0.9 |
+
+*Table: Regression with and without PCA, 3-fold CV, default settings*
 
 > **Decision.** PCA made **all three models worse**, so the deployed model uses the original features.
 
@@ -433,6 +453,8 @@ Code: `src/regression/pca_experiment.py`. PCA is fitted on the preprocessed trai
 | Random Forest | 9.843 | 9.919 | 16.527 | 16.476 | 0.820 | 0.821 |
 | **XGBoost (selected)** | 10.863 | **9.263** | 16.354 | **15.036** | 0.823 | **0.851** |
 
+*Table: Regression: all models on the test set (`regression_final_test.csv`)*
+
 - The selected model is the best on all three test metrics, which confirms the CV choice. MAE 9.26 is about 8% of the average ADR.
 - The test error is not worse than CV (9.26 vs 9.82), so there is **no sign of overfitting**. It is slightly lower because
   each CV model trained on only 2/3 of the train set.
@@ -443,8 +465,6 @@ Code: `src/regression/pca_experiment.py`. PCA is fitted on the preprocessed trai
 ![Predicted vs actual ADR on the test set](../outputs/figures/regression_pred_vs_actual.png)
 
 ![Residuals on the test set](../outputs/figures/regression_residuals.png)
-
-<!-- side:regression_importance -->
 
 ![The 15 most important features of the selected XGBoost](../outputs/figures/regression_feature_importance.png)
 
@@ -478,9 +498,9 @@ Code: `src/classification/`. Outputs: `outputs/tables/classification_*.csv`, fig
 | Train (80%) | 42,433 | 30.2% |
 | Test (20%) | 10,609 | 30.2% |
 
-### 4.2 Models and protocol
+*Table: Rows used in the classification task*
 
-<!-- cards:3 -->
+### 4.2 Models and protocol
 
 - **Logistic Regression.** Linear classifier. The simple reference.
 - **Random Forest.** Ensemble, bagging of trees.
@@ -493,8 +513,6 @@ Code: `src/classification/`. Outputs: `outputs/tables/classification_*.csv`, fig
 
 **Why F1 and not accuracy.** Only 30% of bookings are canceled. A model that always says "not canceled" gets 70% accuracy
 and finds no cancellation at all. So the main measure is F1.
-
-<!-- cards:3 -->
 
 - **Precision.** Of the bookings we flag as "canceled", how many really are.
 - **Recall.** Of the bookings that really are canceled, how many we find.
@@ -511,9 +529,11 @@ weight to the canceled class; 2.3 = not canceled / canceled (70 / 30).
 | Random Forest | `n_estimators`: 300 · `max_depth`: None, 20 · `min_samples_leaf`: 1, 3, 5 · `max_features`: sqrt, 0.5 · `class_weight`: None, balanced | 24 | 300 trees, max_depth 20, max_features sqrt, min_samples_leaf 1, balanced |
 | XGBoost | `n_estimators`: 300, 600 · `max_depth`: 4, 6, 8 · `learning_rate`: 0.05, 0.1 · `subsample`: 0.8, 1.0 · `scale_pos_weight`: 1, 2.3 | 48 | 600 trees, max_depth 6, learning_rate 0.05, subsample 1.0, scale_pos_weight 2.3 |
 
+*Table: Classification: search spaces and best configurations*
+
 ### 4.4 Baseline vs tuned (5-fold CV on the train set)
 
-<!-- chart:clf_f1 -->
+<!-- chart:clf_f1:CV F1 of the classification models before and after tuning (longer is better) -->
 
 | Model | Stage | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Time (s) |
 |---|---|---|---|---|---|---|---|---|
@@ -523,6 +543,8 @@ weight to the canceled class; 2.3 = not canceled / canceled (70 / 30).
 | **Random Forest** | **tuned** | 0.702 | 0.505 | **0.773** | **0.611** | **0.788** | **0.635** | 784 |
 | XGBoost | baseline | 0.746 | 0.633 | 0.382 | 0.477 | 0.780 | 0.627 | 5.5 |
 | XGBoost | tuned | 0.705 | 0.507 | 0.755 | 0.607 | 0.785 | 0.633 | 191 |
+
+*Table: Classification: baseline and tuned models, 5-fold CV*
 
 (`classification_baseline_cv.csv`, `classification_tuned_cv.csv`. Time: the 5-fold CV for the baselines, the whole grid search for the tuned models.)
 
@@ -537,8 +559,6 @@ weight to the canceled class; 2.3 = not canceled / canceled (70 / 30).
 Code: `src/classification/pca_lda.py`. Both are steps **inside** the `Pipeline`, fitted on the training folds only. This
 is important for LDA, because it uses the labels.
 
-<!-- side:classification_pca -->
-
 ![Classification: cumulative explained variance of PCA](../outputs/figures/classification_pca_variance.png)
 
 - **PCA:** **25 components** keep **95%** of the variance of the 58 columns. The first holds only 15% and the first three
@@ -546,7 +566,7 @@ is important for LDA, because it uses the labels.
 - **LDA:** uses the labels to find the direction that separates the classes best. With 2 classes it gives at most
   **1** component (number of classes − 1).
 
-<!-- chart:clf_repr -->
+<!-- chart:clf_repr:CV F1 of the tuned classifiers with the original, PCA and LDA features -->
 
 | Model | Features | Columns | Accuracy | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|---|---|
@@ -559,6 +579,8 @@ is important for LDA, because it uses the labels.
 | XGBoost | original | 58 | 0.705 | 0.755 | **0.607** | **0.785** | **0.633** |
 | XGBoost | PCA | 25 | 0.708 | 0.689 | 0.588 | 0.765 | 0.604 |
 | XGBoost | LDA | 1 | 0.671 | 0.698 | 0.562 | 0.729 | 0.555 |
+
+*Table: Tuned classifiers with the original, PCA and LDA features, 5-fold CV*
 
 (`classification_pca_lda_cv.csv`, the three tuned models, 5-fold CV)
 
@@ -580,12 +602,14 @@ is important for LDA, because it uses the labels.
 | CV (train) | 0.702 | 0.505 | 0.773 | 0.611 | 0.788 | 0.635 |
 | **Test** | **0.704** | **0.506** | **0.770** | **0.611** | **0.789** | **0.630** |
 
-<!-- table:confusion -->
+*Table: Selected Random Forest: CV and test results*
 
 |  | Predicted: not canceled | Predicted: canceled |
 |---|---|---|
 | **Actually not canceled** (7,405) | 4,997 correct | 2,408 false alarms |
 | **Actually canceled** (3,204) | 737 missed | 2,467 found |
+
+*Table: Confusion matrix of the selected model on the test set*
 
 - Test and CV results are almost the same: the model does **not overfit**, and the CV estimate was reliable.
 - It finds **77% of the cancellations** (2,467 of 3,204). About half of the bookings it flags are real cancellations.
@@ -593,8 +617,6 @@ is important for LDA, because it uses the labels.
   an extra reminder or a deposit request.
 
 ![Confusion matrix, ROC and precision-recall curves of the selected model on the test set](../outputs/figures/classification_test_results.png)
-
-**All models on the test set** (`src/classification/evaluate.py`, `classification_test_all_models.csv`)
 
 | Model | Stage | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|---|---|
@@ -604,6 +626,8 @@ is important for LDA, because it uses the labels.
 | **Random Forest (selected)** | **tuned** | 0.704 | 0.506 | **0.770** | **0.611** | **0.789** | 0.630 |
 | XGBoost | baseline | 0.751 | 0.651 | 0.379 | 0.479 | 0.786 | **0.635** |
 | XGBoost | tuned | 0.707 | 0.509 | 0.757 | 0.609 | 0.787 | 0.633 |
+
+*Table: Classification: all models on the test set (`classification_test_all_models.csv`)*
 
 This table was computed **after** the selection, only for the comparison; nothing was chosen or re-tuned with it. The test
 order of the tuned models by F1 is the same as in CV.
@@ -626,21 +650,17 @@ in `artifacts/clustering/`. The results come from one run of `python main.py clu
   marketing, and a new booking can be put into a group.
 - **Rows:** all 53,042 cleaned bookings. There is no target, so there is no train/test split.
 
-<!-- cards:2 -->
-
 - **Used to build the clusters (10).** LeadTime, StaysInWeekendNights, StaysInWeekNights, Adults, Meal, MarketSegment, ReservedRoomType, Agent, CustomerType, ADR
 - **Used only afterwards, to describe them.** IsCanceled, TotalOfSpecialRequests, IsRepeatedGuest, DepositType, ArrivalDateMonth, Children, HasCompany
 
 ### 5.2 Preprocessing and PCA
 
-<!-- flow -->
+<!-- diagram:Clustering: from the features to the three algorithms -->
 
 1. **10 features.** chosen in Section 5.3
 2. **Scale and encode.** 35 columns
 3. **PCA.** 10 components, 91.1% of the variance
 4. **3 algorithms.** untuned and tuned
-
-<!-- side:clustering_pca -->
 
 ![Clustering: explained variance of PCA (35 columns)](../outputs/figures/clustering_pca_variance.png)
 
@@ -653,14 +673,10 @@ in `artifacts/clustering/`. The results come from one run of `python main.py clu
 K-Means puts bookings with a small distance in the same cluster, and the distance adds up the squared difference of every
 column. So a column with **big jumps** between its values can decide the clusters alone.
 
-<!-- steps -->
-
 1. **15 features (Milestone 1).** The date columns were kept on one condition: the clusters must not be split by date.
 2. **Remove the 3 date columns → 12 features.** With the dates, the clusters were mostly "2015" vs "2016/2017" (year difference between clusters 0.77; without dates 0.27). That is not a customer type. The Silhouette rose from 0.116 to 0.158 (k = 4).
 3. **The 12 features gave strange clusters.** The best result was k = 3 with 85.7% of the bookings in one cluster. `Children` and `HasCompany` decided everything: they are almost always 0, so after scaling the jump from 0 to 1 is very large.
 4. **Remove `Children` and `HasCompany` → 10 features.** The clusters became balanced, and each one has a clear meaning.
-
-**The comparison that decided it** (K-Means after PCA, best k of 2 … 10)
 
 |  | With both columns (12) | Without them (10) |
 |---|---|---|
@@ -671,12 +687,12 @@ column. So a column with **big jumps** between its values can decide the cluster
 | Cluster sizes | 85.7% / 9.1% / 5.2% | 39.3% / 19.1% / 17.3% / 14.6% / 9.8% |
 | Who decides the clusters | 2 columns | all columns |
 
+*Table: K-Means after PCA with 12 and with 10 features (best k of 2 … 10)*
+
 (One-off test on our laptop, 27 Nov 2026. The K-Means runs on the 15, 12 and 10 feature sets that the pipeline repeats are in `clustering_feature_test.csv`.)
 
 > **Decision: 10 features.** The scores are higher with the two columns, but the result is two small groups and one big
 > "everything else". `Children` and `HasCompany` only describe the groups afterwards, like the dates.
-
-**What others got on the same dataset**
 
 | Work | Method | Silhouette |
 |---|---|---|
@@ -684,6 +700,8 @@ column. So a column with **big jumps** between its values can decide the cluster
 | same project | Agglomerative | 0.18 |
 | same project | DBSCAN | 0.24 |
 | GitHub project (pesandu-pk) | K-Means, k = 3 | 0.26 |
+
+*Table: Results of other projects on the same dataset*
 
 Nobody found clearly separated clusters on this data. Dolnicar et al. (2018) explain that customer data rarely has natural
 clusters; the segmentation is then called **constructive** and is judged by how useful and stable the groups are. A
@@ -693,8 +711,6 @@ as our clusters show too.
 ### 5.4 Evaluation measures
 
 They are **internal**: there is no correct answer to compare with, so they grade the clusters using only the data. Code: `src/clustering/metrics.py`.
-
-<!-- cards:3 -->
 
 - **Silhouette (higher is better, −1 to 1).** Looks at each **point**. a = average distance to its own cluster, b = to the nearest other cluster: **(b − a) / max(a, b)**, averaged over a random sample of 5,000 points.
 - **Davies–Bouldin (lower is better, from 0).** Looks at each **pair of clusters**: **(scatter i + scatter j) / distance between the centers**. The average of the worst pair of every cluster.
@@ -707,6 +723,8 @@ They are **internal**: there is no correct answer to compare with, so they grade
 | 0.26 – 0.50 | weak structure, could be artificial |
 | ≤ 0.25 | no substantial structure |
 
+*Table: Meaning of the Silhouette values*
+
 **Tuning rule.** Try every setting and keep the highest Silhouette, but only among valid results: at least 2 clusters
 with ≥ 2% of the bookings each, no cluster above 90%, and for DBSCAN at most 25% noise. Without this rule, settings that put
 98–100% of the bookings in one cluster and a few outliers in another would win (Agglomerative `average`, k = 3: Silhouette 0.70).
@@ -716,8 +734,6 @@ Such a "segment" is too small to be useful (Dolnicar et al., 2018).
 
 Code: `src/clustering/kmeans.py`.
 
-<!-- flow -->
-
 1. **Choose k.** number of clusters
 2. **Place k centers.** random or k-means++
 3. **Assign.** each point joins the nearest center
@@ -725,8 +741,6 @@ Code: `src/clustering/kmeans.py`.
 5. **Repeat 3–4.** until nothing changes; 10 starts, keep the best
 
 **Search space:** `n_clusters` 2 … 10 × `init` {k-means++, random} = 18 runs. k starts at 2, because the Silhouette needs another cluster.
-
-<!-- side:kmeans_k -->
 
 ![K-Means: Silhouette and elbow (inertia) for each k](../outputs/figures/clustering_kmeans_k.png)
 
@@ -742,6 +756,8 @@ Code: `src/clustering/kmeans.py`.
 | 9 | 0.149 | 1.622 | 6,544 |
 | 10 | 0.147 | 1.647 | 6,210 |
 
+*Table: K-Means: the three measures for each k*
+
 > **Best: k = 5.** It has the highest Silhouette. Davies–Bouldin is best at k = 9 and Calinski–Harabasz at k = 2, so the
 > measures do not agree on one k, another sign that the data has no strong natural clusters.
 
@@ -749,16 +765,12 @@ Code: `src/clustering/kmeans.py`.
 
 Code: `src/clustering/agglomerative.py`. No randomness: the same data always gives the same result.
 
-<!-- flow -->
-
 1. **Start.** every point is its own cluster
 2. **Measure.** distance between every two clusters
 3. **Merge.** the two closest become one
 4. **Repeat 2–3.** until k clusters are left
 
 **Linkage** = how the distance between two clusters is measured:
-
-<!-- cards:3 -->
 
 - **complete.** The distance between the two farthest points.
 - **average.** The average distance between all points of both clusters.
@@ -792,15 +804,11 @@ only the last 30 merges.
 Code: `src/clustering/dbscan.py`. A cluster is a **crowded area**; points that stand alone are noise. k is not given: the
 number of clusters comes out by itself.
 
-<!-- flow -->
-
 1. **Circle.** radius eps around every point
 2. **Core point.** at least min_samples inside
 3. **Cluster.** cores that reach each other
 4. **Border point.** joins the core that reaches it
 5. **Noise.** all the others
-
-<!-- side:dbscan -->
 
 ![k-distance plot (red line = chosen eps)](../outputs/figures/clustering_dbscan_k_distance.png)
 
@@ -824,12 +832,14 @@ without the noise points.
 | 2.0 | 45.6 s | 4 | 0.7% | 86.0% | 0.198 |
 | 2.2 | 56.9 s | 3 | 0.4% | 94.9% | 0.405 |
 
+*Table: DBSCAN on all bookings for four values of eps*
+
 With eps = 1.2, a sample of 10,000 gave 6 clusters and 16% noise, all rows gave 9 and 5%. More points mean more neighbors in
 every circle, so settings tuned on a sample do not carry over. A run takes under a minute, so **DBSCAN runs on all 53,042 bookings**.
 
 ### 5.8 Results: untuned vs tuned
 
-<!-- chart:clu_sil -->
+<!-- chart:clu_sil:Silhouette of the clustering algorithms before and after tuning (longer is better) -->
 
 | Algorithm | Stage | Settings | Clusters | Noise | Silhouette ↑ | Davies–Bouldin ↓ | Calinski–Harabasz ↑ |
 |---|---|---|---|---|---|---|---|
@@ -839,6 +849,8 @@ every circle, so settings tuned on a sample do not carry over. A run takes under
 | Agglomerative | tuned | k = 2, ward (same) | 2 | 0% | 0.163 | 1.876 | 7,503 |
 | DBSCAN | untuned | eps 0.5, min 5 | 946 | 20.5% | 0.050 | 1.224 | 281 |
 | DBSCAN | tuned | eps 1.4, min 20 | 4 | 1.9% | 0.160 | 1.801 | 4,542 |
+
+*Table: Clustering: untuned and tuned algorithms (`clustering_baseline_vs_tuned.csv`)*
 
 (`clustering_baseline_vs_tuned.csv`. Bold = best among the **tuned** models, which are the ones compared.)
 
@@ -853,20 +865,16 @@ Three measures that look from different sides are more reliable than the Silhoue
 
 ![PCA view, 5,000 random bookings, the three tuned algorithms](../outputs/figures/clustering_pca_2d.png)
 
-<!-- side:lda_2d -->
-
 ![LDA projection of the final K-Means clusters, all 53,042 bookings](../outputs/figures/clustering_lda_2d.png)
 
-- **PCA view** (above): PC1 and PC2, 40% of the information. PCA does not know the clusters, so it shows the data as it is.
+- **PCA view:** PC1 and PC2, 40% of the information. PCA does not know the clusters, so it shows the data as it is.
   A random sample is used, because 53,042 dots become one blob.
-- **LDA projection** (left): uses the cluster numbers to find the view where the clusters are most apart, on **all** bookings.
+- **LDA projection:** uses the cluster numbers to find the view where the clusters are most apart, on **all** bookings.
 - The clusters always look more separated with LDA. It shows *how* they differ; it is not proof that they are well separated
   (the 3 measures do that).
 - All three algorithms run on the 10 components, not on these 2 axes.
 
 ### 5.10 The five groups
-
-<!-- chart:clu_share -->
 
 <!-- table:groups -->
 
@@ -878,12 +886,12 @@ Three measures that look from different sides are more reliable than the Silhoue
 | Early planners | 14.6% | 223 | 99 | 1.9 | 3.2 | 0.09 | 1% | 41% | July |
 | Long stays | 9.6% | 97 | 109 | 2.0 | 7.3 | 0.13 | 1% | 40% | August |
 
+*Table: Profile of the five customer groups; the starred columns only describe them*
+
 \* Post-hoc only: not used to build the clusters (`clustering_cluster_profiles.csv`). Each group is named after the feature
 where it differs most from the average booking.
 
 **What the hotel can do**
-
-<!-- cards:3 -->
 
 - **Early planners.** Book 7 months ahead and cancel most (41%): ask for a deposit or stricter cancellation rules, plan overbooking.
 - **Higher price.** More guests and the most children: family rooms and offers in summer.
@@ -916,9 +924,9 @@ where it differs most from the average booking.
 | Selection rule | lowest tuned CV MAE | highest tuned CV F1 | best in ≥ 2 of 3 measures |
 | Test | after the selection | after the selection | – |
 
-### 6.2 All models, baseline vs tuned
+*Table: Protocol of each task*
 
-**Regression**
+### 6.2 All models, baseline vs tuned
 
 | Model | Stage | CV MAE ↓ | CV RMSE ↓ | CV R² ↑ | Test MAE ↓ | Test R² ↑ | Fit time (s) |
 |---|---|---|---|---|---|---|---|
@@ -929,7 +937,7 @@ where it differs most from the average booking.
 | XGBoost | baseline | 11.220 | 17.182 | 0.812 | 10.863 | 0.823 | 0.54 |
 | **XGBoost** | **tuned → deployed** | **9.815** | **16.171** | **0.834** | **9.263** | **0.851** | 1.61 |
 
-**Classification**
+*Table: Regression: final comparison*
 
 | Model | Stage | CV F1 ↑ | CV Recall ↑ | CV ROC-AUC ↑ | Test F1 ↑ | Test ROC-AUC ↑ | Fit time (s) |
 |---|---|---|---|---|---|---|---|
@@ -939,6 +947,8 @@ where it differs most from the average booking.
 | **Random Forest** | **tuned → deployed** | **0.611** | **0.773** | **0.788** | **0.611** | **0.789** | 6.63 |
 | XGBoost | baseline | 0.477 | 0.382 | 0.780 | 0.479 | 0.786 | 0.68 |
 | XGBoost | tuned | 0.607 | 0.755 | 0.785 | 0.609 | 0.787 | 2.18 |
+
+*Table: Classification: final comparison*
 
 **Clustering:** the full untuned vs tuned table is in Section 5.8.
 
@@ -950,12 +960,12 @@ where it differs most from the average booking.
 | Classification (CV F1 ↑) | LR / RF / XGBoost | **0.574 / 0.611 / 0.607** | 0.561 / 0.579 / 0.588 | 0.566 / 0.534 / 0.562 | original |
 | Clustering | all 3 algorithms | – | 10 components (91.1%) | only to draw the final clusters | PCA |
 
+*Table: Effect of PCA and LDA in each task*
+
 In the supervised tasks PCA and LDA removed information the models needed. In clustering PCA is useful: it reduces 35
 columns to 10, removes noise directions and speeds up the distance computations.
 
 ### 6.4 Why these models
-
-<!-- cards:3 -->
 
 - **Regression: XGBoost.** Lowest CV MAE (9.82, about 9% lower than the best Random Forest, 10.79). The test confirms it: MAE 9.26, R² 0.851.
 - **Classification: Random Forest.** Highest CV F1 (0.611). XGBoost is very close (0.607) but slightly lower on F1, recall, ROC-AUC and PR-AUC.
@@ -966,7 +976,7 @@ columns to 10, removes noise directions and speeds up the distance computations.
 The application only **loads** saved artifacts (`artifacts/*.joblib`); it never retrains when it starts. The saved files
 contain the whole fitted pipeline, so a new booking goes through exactly the same steps as the training data.
 
-<!-- flow -->
+<!-- diagram:How the application handles a new booking -->
 
 1. **New booking.** GUI form or JSON file
 2. **Input checks.** impossible → refused with the reason
@@ -987,6 +997,8 @@ contain the whole fitted pipeline, so a new booking goes through exactly the sam
 | Clustering | selected model, untuned vs tuned, tuning tables, group profiles, 7 figures | view the clustering analysis |
 | Train / load models | shows which saved models are loaded; buttons to train again | train models or load saved artifacts |
 
+*Table: Pages of the GUI*
+
 ### 7.2 CLI (`main.py`)
 
 | Command | What it does |
@@ -1001,14 +1013,14 @@ contain the whole fitted pipeline, so a new booking goes through exactly the sam
 | `python main.py predict --task classification --json docs/sample_booking.json` | prediction for your own booking |
 | `python main.py gui` | open the GUI |
 
+*Table: Commands of the CLI*
+
 ### 7.3 Input validation
 
 Code: `src/inference/validate.py`, used by the GUI and the CLI. A model returns a number for **any** input, even for five
 children with no adult. So every booking is checked before a model sees it.
 
 ![An impossible booking: no prediction, and every problem is explained](images/gui_invalid.png)
-
-<!-- cards:2 -->
 
 - **Error: impossible booking.** No prediction. All problems are listed together, so the user can fix them in one go.
 - **Warning: unusual booking.** It exists in H2, so the prediction is shown with a note that explains what is unusual.
@@ -1025,6 +1037,8 @@ children with no adult. So every booking is checked before a model sees it.
 | Range | inside the values the models learned from (e.g. Adults 0–4, Children 0–3, Babies 0–2, LeadTime 0–629, ADR up to 510) | 50 adults, −1 nights |
 | Type and category | whole numbers; categories that exist in H2; no missing field | "two" adults, Meal = Pizza |
 
+*Table: Input validation rules*
+
 **Warnings:** more than 5 guests; previous bookings but not marked as a repeated guest (and the opposite); a travel-agent
 segment with no agent; a Complementary booking that has a price; the ADR model asked about a free stay.
 
@@ -1038,14 +1052,10 @@ segment with no agent; a Complementary booking that has a price; the ADR model a
 
 From the repository root, with **Python 3.11** and the virtual environment active. Seed 42 everywhere: the same commands give the same tables.
 
-<!-- steps -->
-
 1. **Install.** `python -m pip install -r requirements.txt`
 2. **Create the two deployed supervised models** from the saved best settings (about 1 minute). `python -m src.regression.final_fit` and `python -m src.classification.final_model`
 3. **Open the application.** `python main.py gui`
 4. **Run the automatic checks.** `python -m pytest` runs 43 tests: data, leakage lists, preprocessing, inference and input validation.
-
-**Reproduce every result**
 
 | Command | Output | Time |
 |---|---|---|
@@ -1055,6 +1065,8 @@ From the repository root, with **Python 3.11** and the virtual environment activ
 | `python main.py train --task regression` | `outputs/regression_*`, 4 figures, 3 saved models | about 5 min |
 | `python main.py train --task classification` | `outputs/tables/classification_*`, 2 figures, 1 saved model | about 20 min |
 | `python main.py train --task clustering` | `outputs/tables/clustering_*`, 7 figures, `artifacts/clustering/` | about 1 h, 25 GB RAM (Google Colab High-RAM) |
+
+*Table: Commands that reproduce every result*
 
 > **Saved models.** `artifacts/` is **not** in the submitted ZIP, as the specification asks. The commands above create it again.
 
@@ -1071,16 +1083,16 @@ account; the partner is named in the same row.
 | Mohamed Ashraf (m7md19006-eng) and Omar Kashef (omarkashef2005-prog) | the full classification task, done together (pair work, pushed from Mohamed Ashraf's account): baseline models, GridSearchCV tuning, PCA and LDA comparison, final model and test evaluation |
 | Juliana Hany (julianasaad77-cyber) | the regression task together with Mahmoud Adel |
 
+*Table: Contributions of each member*
+
 ## 10. Requirements checklist
 
 Where each requirement of the project specification is covered.
 
-<!-- table:check -->
-
 | Spec. | Requirement | Where |
 |---|---|---|
 | 2–3 | H2.csv only, 79,330 × 31, not merged with H1 | 1.1 |
-| 4 | Exact source labels, renaming documented | Summary, 1.7 |
+| 4 | Exact source labels, renaming documented | Overview, 1.7 |
 | 5 | Modular Python, fixed seeds, saved artifacts, inference without retraining | 7, 8 |
 | 6 | Types, duplicates, missing and unusual values, cardinality, ranges | 1.2 |
 | 6 | Exploratory plots, skew and outliers | 1.3 |
@@ -1096,7 +1108,9 @@ Where each requirement of the project specification is covered.
 | 13 | Application with all 8 required functions | 7.1, 7.2 |
 | 16 | Leakage audit: risks per task, reason for each feature, separation of stages | 2 |
 | 17 | README, dependencies, evaluation tables and figures, reproduction commands | 8 |
-| 18 | GitHub link and contributions of every member | first page, 9 |
+| 18 | GitHub link and contributions of every member | cover, 9 |
+
+*Table: Where each requirement of the specification is covered*
 
 ## 11. References
 
